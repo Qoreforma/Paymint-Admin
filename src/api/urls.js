@@ -74,6 +74,7 @@ const BACKEND_URLS = {
   spinWheels: "/spin-wheels",
   rewardPayouts: "/reward-payouts",
   rewardAnalytics: "/reward-analytics",
+  activityRewards: "/activity-rewards",
   analytics: "/analytics",
   treasury: "/treasury",
   support: {

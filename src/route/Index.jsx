@@ -86,6 +86,7 @@ import CashbacksMasterPage from "../pages/main/dashboard/cashbacks/CashbacksMast
 import AppUpdatePage from "../pages/main/dashboard/settings/AppUpdate";
 import ReferralBonusPage from "../pages/main/dashboard/settings/ReferralBonus";
 import SpinRewardsPage from "../pages/main/dashboard/spin-rewards/SpinRewards";
+import ActivityRewardsPage from "../pages/main/dashboard/activity-rewards/ActivityRewards";
 import SupportPage from "../pages/main/dashboard/settings/support";
 import SystemAccountPage from "../pages/main/dashboard/settings/SystemAccount";
 import SystemBankAccountPage from "../pages/main/dashboard/system-bank-account/bank-accounts";
@@ -218,6 +219,7 @@ const routes = (
           <Route path="restricted-entities" element={<RestrictedEntityList />} />
 
           <Route path="user-management" element={<UserList />}></Route>
+          <Route path="activity-rewards" element={<ActivityRewardsPage />} />
           <Route path="user-details/:userId" element={<UserDetailsPage />}></Route>
           <Route path="admin-management" element={<AdminList />}></Route>
           <Route path="roles-management" element={<RolesList />}></Route>

@@ -1,0 +1,58 @@
+.activity-rewards-container {
+  min-height: 500px;
+}
+
+.activity-stat-card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  border-radius: 8px;
+}
+
+.activity-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.category-card {
+  border-radius: 8px;
+  overflow: hidden;
+  transition: box-shadow 0.2s ease;
+}
+
+.category-card:hover {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.category-header {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.candidate-row {
+  transition: background-color 0.15s ease;
+}
+
+.candidate-row:hover {
+  background-color: #f8fafc;
+}
+
+.rank-badge-1 {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #fff;
+  font-weight: 700;
+}
+
+.rank-badge-2 {
+  background: linear-gradient(135deg, #94a3b8, #64748b);
+  color: #fff;
+  font-weight: 700;
+}
+
+.rank-badge-other {
+  background: #e2e8f0;
+  color: #475569;
+  font-weight: 600;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+

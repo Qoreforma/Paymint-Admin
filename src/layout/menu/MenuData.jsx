@@ -228,6 +228,12 @@ const menu = [
     permission: "users.view",
   },
   {
+    icon: "award-fill",
+    text: "Activity Rewards",
+    link: "/activity-rewards",
+    permission: "all",
+  },
+  {
     icon: "user-alt-fill",
     text: "Admin",
     link: "/admin-management",
