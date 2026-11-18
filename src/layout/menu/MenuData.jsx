@@ -234,6 +234,12 @@ const menu = [
     permission: "all",
   },
   {
+    icon: "trophy-fill",
+    text: "Leaderboard & Leagues",
+    link: "/leaderboard",
+    permission: "all",
+  },
+  {
     icon: "user-alt-fill",
     text: "Admin",
     link: "/admin-management",
