@@ -39,6 +39,7 @@ const ConfigForm = ({
   const [formData, setFormData] = useState(null);
   const [activeSubTab, setActiveSubTab] = useState("rules"); // "rules" | "leagues" | "categories" | "reminders"
   const [isReassignModalOpen, setIsReassignModalOpen] = useState(false);
+  const [reminderErrors, setReminderErrors] = useState({});
 
   const { mutate: previewLiability, data: liabilityData, isLoading: isLiabilityLoading } =
     usePreviewLiability();
@@ -69,6 +70,32 @@ const ConfigForm = ({
     );
   }
 
+  // Validate admin reminder recipients when reminders are enabled
+  const validateReminders = () => {
+    if (!formData.reminders?.enabled) {
+      setReminderErrors({});
+      return true;
+    }
+    const recipients = formData.reminders?.adminRecipients || [];
+    if (!Array.isArray(recipients) || recipients.length === 0) {
+      setReminderErrors({
+        adminRecipients: "When reminders are enabled, at least one admin recipient email is required.",
+      });
+      return false;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    for (const email of recipients) {
+      if (!email || !emailRegex.test(email.trim())) {
+        setReminderErrors({
+          adminRecipients: `Invalid admin recipient email format: '${email}'`,
+        });
+        return false;
+      }
+    }
+    setReminderErrors({});
+    return true;
+  };
+
   // Detect whether league thresholds changed from initial
   const haveLeagueThresholdsChanged = () => {
     if (!initialConfig?.leagues || !formData?.leagues) return false;
@@ -83,6 +110,10 @@ const ConfigForm = ({
   };
 
   const handlePreSave = () => {
+    if (!validateReminders()) {
+      setActiveSubTab("reminders");
+      return;
+    }
     if (isActiveSeason && haveLeagueThresholdsChanged()) {
       setIsReassignModalOpen(true);
     } else {
@@ -170,6 +201,44 @@ const ConfigForm = ({
       const newSlots = [...(targetCat.rewardSlots || [])];
       newSlots[rankIndex] = { ...newSlots[rankIndex], [field]: val };
       targetCat.rewardSlots = newSlots;
+      newCategories[catIndex] = targetCat;
+      const next = { ...prev, categories: newCategories };
+      triggerLiabilityPreview(next);
+      return next;
+    });
+  };
+
+  const updateCategoryField = (catIndex, field, val) => {
+    setFormData((prev) => {
+      const newCategories = [...prev.categories];
+      newCategories[catIndex] = { ...newCategories[catIndex], [field]: val };
+      const next = { ...prev, categories: newCategories };
+      triggerLiabilityPreview(next);
+      return next;
+    });
+  };
+
+  const addCategoryRewardSlot = (catIndex) => {
+    setFormData((prev) => {
+      const newCategories = [...prev.categories];
+      const targetCat = { ...newCategories[catIndex] };
+      const currentSlots = targetCat.rewardSlots || [];
+      const nextRank = currentSlots.length + 1;
+      targetCat.rewardSlots = [...currentSlots, { rank: nextRank, cashBonus: 0, spinTickets: 0 }];
+      newCategories[catIndex] = targetCat;
+      const next = { ...prev, categories: newCategories };
+      triggerLiabilityPreview(next);
+      return next;
+    });
+  };
+
+  const removeCategoryRewardSlot = (catIndex, sIdx) => {
+    setFormData((prev) => {
+      const newCategories = [...prev.categories];
+      const targetCat = { ...newCategories[catIndex] };
+      const currentSlots = [...(targetCat.rewardSlots || [])];
+      currentSlots.splice(sIdx, 1);
+      targetCat.rewardSlots = currentSlots.map((s, idx) => ({ ...s, rank: idx + 1 }));
       newCategories[catIndex] = targetCat;
       const next = { ...prev, categories: newCategories };
       triggerLiabilityPreview(next);
@@ -485,7 +554,7 @@ const ConfigForm = ({
                   <TabPane tabId="categories">
                     <div className="d-flex justify-content-between align-items-center mb-2">
                       <span className="fs-12px text-muted">
-                        Categories awarded platform-wide or per-league.
+                        Configure category definitions, criteria, hierarchy, participant quorums, and prizes.
                       </span>
                       {isActiveSeason && <span className="badge-recalc">Triggers Recalculation</span>}
                     </div>
@@ -494,47 +563,121 @@ const ConfigForm = ({
                       <Table className="table-bordered table-condensed fs-12px">
                         <thead className="table-light">
                           <tr>
-                            <th>Category</th>
-                            <th>Rank By</th>
-                            <th>Scope</th>
-                            <th>Active</th>
-                            <th>Rewards (Cash / Spins)</th>
+                            <th style={{ minWidth: "150px" }}>Category Name & Key</th>
+                            <th style={{ minWidth: "140px" }}>Utility & Network</th>
+                            <th style={{ minWidth: "140px" }}>Parent & Quorum</th>
+                            <th style={{ minWidth: "130px" }}>Ranking & Scope</th>
+                            <th style={{ width: "50px" }} className="text-center">Active</th>
+                            <th style={{ minWidth: "220px" }}>Prizes (Rank Cash / Spins)</th>
                           </tr>
                         </thead>
                         <tbody>
                           {formData.categories?.map((cat, cIdx) => (
                             <tr key={cat.categoryKey}>
                               <td>
-                                <div className="fw-bold">{cat.displayName}</div>
-                                <div className="fs-11px text-muted">
-                                  {cat.utilityType ? `Utility: ${cat.utilityType}` : "All Utilities"}
-                                  {cat.networkFilter ? ` (${cat.networkFilter})` : ""}
+                                <Input
+                                  type="text"
+                                  className="form-control-sm mb-1 fw-bold"
+                                  value={cat.displayName}
+                                  onChange={(e) => updateCategoryField(cIdx, "displayName", e.target.value)}
+                                />
+                                <div className="fs-11px text-muted font-monospace">{cat.categoryKey}</div>
+                              </td>
+                              <td>
+                                <div className="mb-1">
+                                  <Label className="form-label fs-11px mb-0 text-muted">Utility Type</Label>
+                                  <Input
+                                    type="select"
+                                    className="form-select-sm"
+                                    value={cat.utilityType || ""}
+                                    onChange={(e) => updateCategoryField(cIdx, "utilityType", e.target.value || null)}
+                                  >
+                                    <option value="">All Utilities</option>
+                                    <option value="airtime">Airtime</option>
+                                    <option value="data">Data</option>
+                                    <option value="cable">Cable TV</option>
+                                    <option value="electricity">Electricity</option>
+                                    <option value="airtime_epin">Airtime EPIN</option>
+                                    <option value="education">Education</option>
+                                  </Input>
+                                </div>
+                                <div>
+                                  <Label className="form-label fs-11px mb-0 text-muted">Network Filter</Label>
+                                  <Input
+                                    type="select"
+                                    className="form-select-sm"
+                                    value={cat.networkFilter || ""}
+                                    onChange={(e) => updateCategoryField(cIdx, "networkFilter", e.target.value || null)}
+                                  >
+                                    <option value="">All Networks (None)</option>
+                                    <option value="mtn">MTN</option>
+                                    <option value="airtel">Airtel</option>
+                                    <option value="glo_9mobile">GLO / 9mobile</option>
+                                  </Input>
                                 </div>
                               </td>
-                              <td style={{ width: "100px" }}>
-                                <Badge color="light" className="text-uppercase">
-                                  {cat.rankBy}
-                                </Badge>
+                              <td>
+                                <div className="mb-1">
+                                  <Label className="form-label fs-11px mb-0 text-muted">Parent Category</Label>
+                                  <Input
+                                    type="select"
+                                    className="form-select-sm"
+                                    value={cat.parentCategoryKey || ""}
+                                    onChange={(e) => updateCategoryField(cIdx, "parentCategoryKey", e.target.value || null)}
+                                  >
+                                    <option value="">None (Root Category)</option>
+                                    {formData.categories
+                                      .filter((other) => other.categoryKey !== cat.categoryKey)
+                                      .map((other) => (
+                                        <option key={other.categoryKey} value={other.categoryKey}>
+                                          {other.displayName}
+                                        </option>
+                                      ))}
+                                  </Input>
+                                </div>
+                                <div>
+                                  <Label className="form-label fs-11px mb-0 text-muted">Min Quorum</Label>
+                                  <Input
+                                    type="number"
+                                    min="1"
+                                    className="form-control-sm"
+                                    value={cat.minParticipants || 1}
+                                    onChange={(e) => updateCategoryField(cIdx, "minParticipants", parseInt(e.target.value) || 1)}
+                                  />
+                                </div>
                               </td>
-                              <td style={{ width: "120px" }}>
-                                <Badge color={cat.rewardScope === "per_league" ? "info" : "dark"}>
-                                  {cat.rewardScope}
-                                </Badge>
+                              <td>
+                                <div className="mb-1">
+                                  <Label className="form-label fs-11px mb-0 text-muted">Rank By</Label>
+                                  <Input
+                                    type="select"
+                                    className="form-select-sm"
+                                    value={cat.rankBy || "points"}
+                                    onChange={(e) => updateCategoryField(cIdx, "rankBy", e.target.value)}
+                                  >
+                                    <option value="points">Points</option>
+                                    <option value="count">Count (Tx Count)</option>
+                                    <option value="volume">Volume (₦)</option>
+                                  </Input>
+                                </div>
+                                <div>
+                                  <Label className="form-label fs-11px mb-0 text-muted">Reward Scope</Label>
+                                  <Input
+                                    type="select"
+                                    className="form-select-sm"
+                                    value={cat.rewardScope || "per_league"}
+                                    onChange={(e) => updateCategoryField(cIdx, "rewardScope", e.target.value)}
+                                  >
+                                    <option value="per_league">Per League</option>
+                                    <option value="platform_wide">Platform Wide</option>
+                                  </Input>
+                                </div>
                               </td>
-                              <td className="text-center" style={{ width: "60px" }}>
+                              <td className="text-center">
                                 <Input
                                   type="checkbox"
                                   checked={cat.isEnabled}
-                                  onChange={(e) => {
-                                    const val = e.target.checked;
-                                    setFormData((prev) => {
-                                      const nextC = [...prev.categories];
-                                      nextC[cIdx] = { ...nextC[cIdx], isEnabled: val };
-                                      const next = { ...prev, categories: nextC };
-                                      triggerLiabilityPreview(next);
-                                      return next;
-                                    });
-                                  }}
+                                  onChange={(e) => updateCategoryField(cIdx, "isEnabled", e.target.checked)}
                                 />
                               </td>
                               <td>
@@ -561,9 +704,26 @@ const ConfigForm = ({
                                         updateCategoryReward(cIdx, sIdx, "spinTickets", parseInt(e.target.value) || 0)
                                       }
                                     />
-                                    <span className="text-muted fs-11px">spins</span>
+                                    <span className="text-muted fs-11px me-1">spins</span>
+                                    {cat.rewardSlots.length > 1 && (
+                                      <Button
+                                        close
+                                        size="sm"
+                                        className="fs-10px text-danger"
+                                        onClick={() => removeCategoryRewardSlot(cIdx, sIdx)}
+                                        title="Remove rank slot"
+                                      />
+                                    )}
                                   </div>
                                 ))}
+                                <Button
+                                  color="link"
+                                  size="sm"
+                                  className="p-0 fs-11px text-primary mt-1"
+                                  onClick={() => addCategoryRewardSlot(cIdx)}
+                                >
+                                  + Add Rank Slot
+                                </Button>
                               </td>
                             </tr>
                           ))}
@@ -682,9 +842,13 @@ const ConfigForm = ({
                       </Row>
 
                       <FormGroup className="mb-3">
-                        <Label className="form-label fs-12px">Admin Reminder Recipients (comma separated)</Label>
+                        <Label className="form-label fs-12px">
+                          Admin Reminder Recipients (comma separated)
+                          {formData.reminders?.enabled && <span className="text-danger ms-1">*</span>}
+                        </Label>
                         <Input
                           type="text"
+                          invalid={Boolean(reminderErrors.adminRecipients)}
                           placeholder="admin1@paymint.com, admin2@paymint.com"
                           value={(formData.reminders?.adminRecipients || []).join(", ")}
                           onChange={(e) => {
@@ -693,8 +857,16 @@ const ConfigForm = ({
                               .map((s) => s.trim())
                               .filter(Boolean);
                             updateReminderField("adminRecipients", list);
+                            if (reminderErrors.adminRecipients) {
+                              setReminderErrors({});
+                            }
                           }}
                         />
+                        {reminderErrors.adminRecipients && (
+                          <div className="invalid-feedback d-block">
+                            {reminderErrors.adminRecipients}
+                          </div>
+                        )}
                       </FormGroup>
 
                       <FormGroup>

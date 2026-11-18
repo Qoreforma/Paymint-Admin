@@ -13,7 +13,11 @@ import {
   Table,
   Progress,
   Badge,
+  Nav,
+  NavItem,
+  NavLink,
 } from "reactstrap";
+import classnames from "classnames";
 import { Icon } from "../../../../components/Component";
 import {
   usePreviewRecalculation,
@@ -23,6 +27,7 @@ import {
 
 const RecalculateModal = ({ isOpen, toggle, season, onRecalcStarted }) => {
   const [confirmationInput, setConfirmationInput] = useState("");
+  const [selectedPreviewLeague, setSelectedPreviewLeague] = useState("");
   const REQUIRED_TEXT = "RECALCULATE";
   const isMatch = confirmationInput.trim() === REQUIRED_TEXT;
 
@@ -45,6 +50,12 @@ const RecalculateModal = ({ isOpen, toggle, season, onRecalcStarted }) => {
       previewRecalc(seasonId);
     }
   }, [isOpen, seasonId, isRecalculating]);
+
+  useEffect(() => {
+    if (previewData?.topTenPreview && previewData.topTenPreview.length > 0) {
+      setSelectedPreviewLeague(previewData.topTenPreview[0].leagueKey);
+    }
+  }, [previewData]);
 
   const handleClose = () => {
     setConfirmationInput("");
@@ -70,7 +81,7 @@ const RecalculateModal = ({ isOpen, toggle, season, onRecalcStarted }) => {
   };
 
   return (
-    <Modal isOpen={isOpen} toggle={handleClose} size="lg" centered className="modal-dialog-centered">
+    <Modal isOpen={isOpen} toggle={handleClose} size="xl" centered className="modal-dialog-centered">
       <ModalHeader toggle={handleClose} className={isRecalculating ? "bg-info-dim" : "bg-danger-dim"}>
         <span className="d-flex align-items-center gap-2">
           <Icon
@@ -161,51 +172,169 @@ const RecalculateModal = ({ isOpen, toggle, season, onRecalcStarted }) => {
             ) : previewData ? (
               <div className="mb-3">
                 <div className="row g-2 mb-3">
-                  <div className="col-md-4">
+                  <div className="col-md-3">
                     <div className="border rounded p-2 text-center bg-light">
                       <div className="fs-18px fw-bold text-primary">
-                        {(previewData.totalTransactionsInWindow || 0).toLocaleString()}
+                        {(previewData.rowsScanned ?? previewData.totalTransactionsInWindow ?? 0).toLocaleString()}
                       </div>
                       <div className="fs-11px text-muted">Window Transactions</div>
                     </div>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-md-3">
                     <div className="border rounded p-2 text-center bg-light">
                       <div className="fs-18px fw-bold text-success">
-                        {(previewData.eligibleToScoreCount || 0).toLocaleString()}
+                        {(previewData.totalEligibleTransactions ?? previewData.eligibleToScoreCount ?? 0).toLocaleString()}
                       </div>
                       <div className="fs-11px text-muted">Eligible To Score</div>
                     </div>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-md-3">
+                    <div className="border rounded p-2 text-center bg-light">
+                      <div className="fs-18px fw-bold text-info">
+                        {(previewData.totalUniqueUsers ?? 0).toLocaleString()}
+                      </div>
+                      <div className="fs-11px text-muted">Unique Users</div>
+                    </div>
+                  </div>
+                  <div className="col-md-3">
                     <div className="border rounded p-2 text-center bg-light">
                       <div className="fs-18px fw-bold text-dark">
-                        {previewData.estimatedRuntimeSeconds
-                          ? `${previewData.estimatedRuntimeSeconds}s`
-                          : "< 10s"}
+                        {previewData.pointsDelta !== undefined
+                          ? (previewData.pointsDelta >= 0 ? `+${previewData.pointsDelta.toLocaleString()}` : previewData.pointsDelta.toLocaleString())
+                          : (previewData.durationMs ? `${Math.ceil(previewData.durationMs / 1000)}s` : "< 10s")}
                       </div>
-                      <div className="fs-11px text-muted">Est. Runtime</div>
+                      <div className="fs-11px text-muted">
+                        {previewData.pointsDelta !== undefined ? "Points Delta" : "Est. Runtime"}
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {previewData.skippedSummary && (
-                  <div className="border rounded p-2 mb-3">
-                    <div className="fw-bold fs-12px mb-1 text-muted">Skipped Breakdown (Dry-Run):</div>
-                    <div className="d-flex flex-wrap gap-2 fs-11px">
-                      <span className="badge bg-light text-dark">
-                        Type not whitelisted: {previewData.skippedSummary.unwhitelistedType || 0}
-                      </span>
-                      <span className="badge bg-light text-dark">
-                        Below min amount: {previewData.skippedSummary.belowMinAmount || 0}
-                      </span>
-                      <span className="badge bg-light text-dark">
-                        Not success status: {previewData.skippedSummary.notSuccess || 0}
-                      </span>
-                      <span className="badge bg-light text-dark">
-                        Reversed / Refunded: {previewData.skippedSummary.reversed || 0}
-                      </span>
+                {/* Authoritative Per-Type Breakdown Table */}
+                {previewData.typesSummary && Object.keys(previewData.typesSummary).length > 0 && (
+                  <div className="border rounded p-3 mb-3 bg-white">
+                    <div className="fw-bold fs-13px mb-2 text-dark">
+                      Authoritative Types Audit (Scanned, Scored & Skipped Breakdown):
                     </div>
+                    <div className="table-responsive" style={{ maxHeight: "200px" }}>
+                      <Table className="table-bordered table-condensed fs-12px mb-0 text-center">
+                        <thead className="table-light">
+                          <tr>
+                            <th className="text-start">Utility Type</th>
+                            <th>Scanned</th>
+                            <th>Scored</th>
+                            <th>Not Whitelisted</th>
+                            <th>Not Debit</th>
+                            <th>Not Success</th>
+                            <th>Below Min (₦)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {Object.entries(previewData.typesSummary).map(([typeName, tAudit]) => (
+                            <tr key={typeName}>
+                              <td className="fw-bold text-start text-capitalize">{typeName.replace(/_/g, " ")}</td>
+                              <td>{(tAudit.scanned || 0).toLocaleString()}</td>
+                              <td className="text-success fw-bold">{(tAudit.scored || 0).toLocaleString()}</td>
+                              <td className={tAudit.skippedNotWhitelisted > 0 ? "text-danger" : "text-muted"}>
+                                {(tAudit.skippedNotWhitelisted || 0).toLocaleString()}
+                              </td>
+                              <td className={tAudit.skippedNotDebit > 0 ? "text-danger" : "text-muted"}>
+                                {(tAudit.skippedNotDebit || 0).toLocaleString()}
+                              </td>
+                              <td className={tAudit.skippedNotSuccess > 0 ? "text-danger" : "text-muted"}>
+                                {(tAudit.skippedNotSuccess || 0).toLocaleString()}
+                              </td>
+                              <td className={tAudit.skippedBelowMinAmount > 0 ? "text-warning" : "text-muted"}>
+                                {(tAudit.skippedBelowMinAmount || 0).toLocaleString()}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
+
+                {/* Before vs After Top 10 Projection by League */}
+                {previewData.topTenPreview && previewData.topTenPreview.length > 0 && (
+                  <div className="border rounded p-3 mb-3 bg-white">
+                    <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                      <div className="fw-bold fs-13px text-dark">
+                        Before vs After Top 10 Projection (by League):
+                      </div>
+                      <Nav pills className="nav-pills-sm">
+                        {previewData.topTenPreview.map((item) => (
+                          <NavItem key={item.leagueKey}>
+                            <NavLink
+                              className={classnames(
+                                { active: (selectedPreviewLeague || previewData.topTenPreview[0].leagueKey) === item.leagueKey },
+                                "py-1 px-2 fs-11px text-capitalize"
+                              )}
+                              onClick={() => setSelectedPreviewLeague(item.leagueKey)}
+                              style={{ cursor: "pointer" }}
+                            >
+                              {item.leagueKey}
+                            </NavLink>
+                          </NavItem>
+                        ))}
+                      </Nav>
+                    </div>
+
+                    {(() => {
+                      const activeLeagueData =
+                        previewData.topTenPreview.find(
+                          (item) => item.leagueKey === (selectedPreviewLeague || previewData.topTenPreview[0].leagueKey)
+                        ) || previewData.topTenPreview[0];
+                      const maxRows = Math.max(
+                        activeLeagueData?.before?.length || 0,
+                        activeLeagueData?.after?.length || 0
+                      );
+
+                      return (
+                        <div className="table-responsive" style={{ maxHeight: "250px" }}>
+                          <Table className="table-bordered table-condensed fs-11px mb-0 text-center">
+                            <thead className="table-light">
+                              <tr>
+                                <th rowSpan="2" style={{ verticalAlign: "middle", width: "45px" }}>Rank</th>
+                                <th colSpan="3" className="border-end bg-light-dim text-muted">Current Live Active</th>
+                                <th colSpan="3" className="bg-primary-dim text-primary">Projected Recalculated</th>
+                              </tr>
+                              <tr>
+                                <th>User ID</th>
+                                <th>Points</th>
+                                <th className="border-end">Volume</th>
+                                <th>User ID</th>
+                                <th>Points</th>
+                                <th>Volume</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {Array.from({ length: Math.min(maxRows, 10) }).map((_, rankIdx) => {
+                                const beforeRow = activeLeagueData?.before?.[rankIdx];
+                                const afterRow = activeLeagueData?.after?.[rankIdx];
+                                if (!beforeRow && !afterRow) return null;
+                                return (
+                                  <tr key={rankIdx}>
+                                    <td className="fw-bold">#{rankIdx + 1}</td>
+                                    <td className="font-monospace text-muted">{beforeRow ? String(beforeRow.userId).slice(-6) : "-"}</td>
+                                    <td className="fw-bold">{beforeRow ? (beforeRow.points || 0).toLocaleString() : "-"}</td>
+                                    <td className="border-end text-muted">{beforeRow ? `₦${(beforeRow.volume || 0).toLocaleString()}` : "-"}</td>
+                                    <td className="font-monospace text-primary">{afterRow ? String(afterRow.userId).slice(-6) : "-"}</td>
+                                    <td className="fw-bold text-success">{afterRow ? (afterRow.points || 0).toLocaleString() : "-"}</td>
+                                    <td className="text-dark">{afterRow ? `₦${(afterRow.volume || 0).toLocaleString()}` : "-"}</td>
+                                  </tr>
+                                );
+                              })}
+                              {maxRows === 0 && (
+                                <tr>
+                                  <td colSpan="7" className="text-muted py-3">No participants in this league yet.</td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </Table>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
               </div>
