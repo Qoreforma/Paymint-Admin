@@ -27,6 +27,7 @@ import {
   useUpdateSeasonStatus,
 } from "../../../../api/leaderboard";
 import RecalculateModal from "./RecalculateModal";
+import ReviewCandidatesModal from "./ReviewCandidatesModal";
 
 const statusColorMap = {
   scheduled: "info",
@@ -74,6 +75,12 @@ const SeasonsTab = ({ onSelectSeasonForConfig }) => {
 
   // Recalculate Modal State
   const [recalcModalState, setRecalcModalState] = useState({
+    isOpen: false,
+    season: null,
+  });
+
+  // Review & Disburse Modal State
+  const [reviewModalState, setReviewModalState] = useState({
     isOpen: false,
     season: null,
   });
@@ -260,6 +267,16 @@ const SeasonsTab = ({ onSelectSeasonForConfig }) => {
                         <Badge color={statusColorMap[season.status] || "dark"} className="text-capitalize">
                           {season.status?.replace(/_/g, " ")}
                         </Badge>
+                        {season.reviewedAt && (
+                          <div className="fs-10px text-primary mt-1" title={season.reviewedByAdminEmail}>
+                            Reviewed by {season.reviewedByAdminEmail?.split("@")[0]}
+                          </div>
+                        )}
+                        {season.disbursedAt && (
+                          <div className="fs-10px text-success mt-1">
+                            Disbursed {formatNaira(season.disbursementSummary?.totalCashDisbursed)}
+                          </div>
+                        )}
                       </td>
                       <td>
                         {isRecalculating ? (
@@ -303,6 +320,41 @@ const SeasonsTab = ({ onSelectSeasonForConfig }) => {
                       </td>
                       <td className="text-end">
                         <div className="d-flex justify-content-end align-items-center gap-1">
+                          {/* Review & Disburse Action */}
+                          {(season.status === "closed_pending_review" ||
+                            season.status === "reviewed" ||
+                            season.status === "completed") && (
+                            <Button
+                              color={
+                                season.status === "reviewed"
+                                  ? "success"
+                                  : season.status === "completed"
+                                  ? "light"
+                                  : "warning"
+                              }
+                              size="sm"
+                              onClick={() => setReviewModalState({ isOpen: true, season })}
+                              className="p-1 px-2"
+                              title={
+                                season.status === "completed"
+                                  ? "View disbursement summary"
+                                  : "Review candidates & disburse rewards"
+                              }
+                            >
+                              <Icon
+                                name={season.status === "completed" ? "eye" : "award"}
+                                className="me-1"
+                              />
+                              <span>
+                                {season.status === "completed"
+                                  ? "Payout"
+                                  : season.status === "reviewed"
+                                  ? "Disburse"
+                                  : "Review"}
+                              </span>
+                            </Button>
+                          )}
+
                           {/* Recalculate Button */}
                           <Button
                             color="info"
@@ -564,6 +616,13 @@ const SeasonsTab = ({ onSelectSeasonForConfig }) => {
           refetch();
           setRecalcModalState({ isOpen: false, season: null });
         }}
+      />
+
+      {/* REVIEW & DISBURSE MODAL */}
+      <ReviewCandidatesModal
+        isOpen={reviewModalState.isOpen}
+        toggle={() => setReviewModalState({ isOpen: false, season: null })}
+        season={reviewModalState.season}
       />
     </div>
   );

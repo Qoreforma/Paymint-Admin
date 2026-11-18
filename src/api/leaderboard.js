@@ -283,3 +283,114 @@ export const useGetLeaderboardAuditLogs = (params = {}) => {
     }
   );
 };
+
+// ─── Phase 3: Review, Candidate Evaluation & Idempotent Disbursement ─────────
+
+export const useGetSeasonCandidates = (seasonId) => {
+  return useQuery(
+    ["LeaderboardSeasonCandidates", seasonId],
+    async () => {
+      if (!seasonId) return null;
+      const res = await instance.get(
+        `${BACKEND_URLS.leaderboard}/seasons/${seasonId}/candidates`
+      );
+      return res?.data?.data;
+    },
+    {
+      enabled: Boolean(seasonId),
+      retry: 1,
+      refetchOnWindowFocus: false,
+    }
+  );
+};
+
+export const useToggleDisqualification = (seasonId) => {
+  const queryClient = useQueryClient();
+
+  return useMutation(
+    ({ userId, isDisqualified, reason }) =>
+      toast.promise(
+        instance
+          .post(
+            `${BACKEND_URLS.leaderboard}/seasons/${seasonId}/candidates/${userId}/disqualify`,
+            { isDisqualified, reason }
+          )
+          .then((res) => res?.data?.data),
+        {
+          loading: "Updating participant qualification status...",
+          success: (data) =>
+            "Participant qualification updated successfully! Rankings re-rolled.",
+          error: (err) =>
+            err?.response?.data?.message ||
+            err?.message ||
+            "Failed to update qualification status",
+        }
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["LeaderboardSeasonCandidates", seasonId]);
+        queryClient.invalidateQueries(["LeaderboardSeason", seasonId]);
+        queryClient.invalidateQueries(["LeaderboardSeasons"]);
+        queryClient.invalidateQueries(["LeaderboardAuditLogs"]);
+      },
+    }
+  );
+};
+
+export const useMarkSeasonReviewed = (seasonId) => {
+  const queryClient = useQueryClient();
+
+  return useMutation(
+    () =>
+      toast.promise(
+        instance
+          .post(`${BACKEND_URLS.leaderboard}/seasons/${seasonId}/review`)
+          .then((res) => res?.data?.data),
+        {
+          loading: "Marking season as reviewed...",
+          success: "Season marked as reviewed successfully! Manual payout is unlocked.",
+          error: (err) =>
+            err?.response?.data?.message ||
+            err?.message ||
+            "Failed to mark season as reviewed",
+        }
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["LeaderboardSeasonCandidates", seasonId]);
+        queryClient.invalidateQueries(["LeaderboardSeason", seasonId]);
+        queryClient.invalidateQueries(["LeaderboardSeasons"]);
+        queryClient.invalidateQueries(["LeaderboardAuditLogs"]);
+      },
+    }
+  );
+};
+
+export const useDisburseSeasonRewards = (seasonId) => {
+  const queryClient = useQueryClient();
+
+  return useMutation(
+    () =>
+      toast.promise(
+        instance
+          .post(`${BACKEND_URLS.leaderboard}/seasons/${seasonId}/disburse`)
+          .then((res) => res?.data?.data),
+        {
+          loading: "Executing idempotent manual disbursement...",
+          success: "Season rewards disbursed successfully! Wallets credited and tickets granted.",
+          error: (err) =>
+            err?.response?.data?.message ||
+            err?.message ||
+            "Failed to disburse season rewards",
+        }
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["LeaderboardSeasonCandidates", seasonId]);
+        queryClient.invalidateQueries(["LeaderboardSeason", seasonId]);
+        queryClient.invalidateQueries(["LeaderboardSeasons"]);
+        queryClient.invalidateQueries(["LeaderboardAuditLogs"]);
+      },
+    }
+  );
+};
