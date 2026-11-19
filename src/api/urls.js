@@ -75,6 +75,7 @@ const BACKEND_URLS = {
   rewardPayouts: "/reward-payouts",
   rewardAnalytics: "/reward-analytics",
   activityRewards: "/activity-rewards",
+  leaderboard: "/rewards/leaderboard",
   analytics: "/analytics",
   treasury: "/treasury",
   support: {
