@@ -115,12 +115,20 @@ const ReviewCandidatesModal = ({ isOpen, toggle, season }) => {
   };
 
   const handleConfirmDisburse = () => {
-    disburseRewards(undefined, {
-      onSuccess: () => {
-        setDisburseConfirmModal({ isOpen: false, inputSeasonId: "" });
-        refetch();
+    disburseRewards(
+      {
+        confirmationSeasonId: disburseConfirmModal.inputSeasonId.trim(),
+        expectedTotalCash: snapshot?.totalCashPayout || 0,
+        expectedTotalSpins: snapshot?.totalSpinTicketsPayout || 0,
+        expectedWinnerCount: snapshot?.totalUniqueWinners || 0,
       },
-    });
+      {
+        onSuccess: () => {
+          setDisburseConfirmModal({ isOpen: false, inputSeasonId: "" });
+          refetch();
+        },
+      }
+    );
   };
 
   const canDisqualify =

@@ -370,10 +370,10 @@ export const useDisburseSeasonRewards = (seasonId) => {
   const queryClient = useQueryClient();
 
   return useMutation(
-    () =>
+    (payload) =>
       toast.promise(
         instance
-          .post(`${BACKEND_URLS.leaderboard}/seasons/${seasonId}/disburse`)
+          .post(`${BACKEND_URLS.leaderboard}/seasons/${seasonId}/disburse`, payload)
           .then((res) => res?.data?.data),
         {
           loading: "Executing idempotent manual disbursement...",

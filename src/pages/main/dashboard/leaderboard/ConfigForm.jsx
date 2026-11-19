@@ -39,7 +39,6 @@ const ConfigForm = ({
   const [formData, setFormData] = useState(null);
   const [activeSubTab, setActiveSubTab] = useState("rules"); // "rules" | "leagues" | "categories" | "reminders"
   const [isReassignModalOpen, setIsReassignModalOpen] = useState(false);
-  const [reminderErrors, setReminderErrors] = useState({});
 
   const { mutate: previewLiability, data: liabilityData, isLoading: isLiabilityLoading } =
     usePreviewLiability();
@@ -70,32 +69,6 @@ const ConfigForm = ({
     );
   }
 
-  // Validate admin reminder recipients when reminders are enabled
-  const validateReminders = () => {
-    if (!formData.reminders?.enabled) {
-      setReminderErrors({});
-      return true;
-    }
-    const recipients = formData.reminders?.adminRecipients || [];
-    if (!Array.isArray(recipients) || recipients.length === 0) {
-      setReminderErrors({
-        adminRecipients: "When reminders are enabled, at least one admin recipient email is required.",
-      });
-      return false;
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    for (const email of recipients) {
-      if (!email || !emailRegex.test(email.trim())) {
-        setReminderErrors({
-          adminRecipients: `Invalid admin recipient email format: '${email}'`,
-        });
-        return false;
-      }
-    }
-    setReminderErrors({});
-    return true;
-  };
-
   // Detect whether league thresholds changed from initial
   const haveLeagueThresholdsChanged = () => {
     if (!initialConfig?.leagues || !formData?.leagues) return false;
@@ -110,10 +83,6 @@ const ConfigForm = ({
   };
 
   const handlePreSave = () => {
-    if (!validateReminders()) {
-      setActiveSubTab("reminders");
-      return;
-    }
     if (isActiveSeason && haveLeagueThresholdsChanged()) {
       setIsReassignModalOpen(true);
     } else {
@@ -841,49 +810,10 @@ const ConfigForm = ({
                         </Col>
                       </Row>
 
-                      <FormGroup className="mb-3">
-                        <Label className="form-label fs-12px">
-                          Admin Reminder Recipients (comma separated)
-                          {formData.reminders?.enabled && <span className="text-danger ms-1">*</span>}
-                        </Label>
-                        <Input
-                          type="text"
-                          invalid={Boolean(reminderErrors.adminRecipients)}
-                          placeholder="admin1@paymint.com, admin2@paymint.com"
-                          value={(formData.reminders?.adminRecipients || []).join(", ")}
-                          onChange={(e) => {
-                            const list = e.target.value
-                              .split(",")
-                              .map((s) => s.trim())
-                              .filter(Boolean);
-                            updateReminderField("adminRecipients", list);
-                            if (reminderErrors.adminRecipients) {
-                              setReminderErrors({});
-                            }
-                          }}
-                        />
-                        {reminderErrors.adminRecipients && (
-                          <div className="invalid-feedback d-block">
-                            {reminderErrors.adminRecipients}
-                          </div>
-                        )}
-                      </FormGroup>
-
-                      <FormGroup>
-                        <Label className="form-label fs-12px">Escalation Recipients (comma separated)</Label>
-                        <Input
-                          type="text"
-                          placeholder="lead@paymint.com, cto@paymint.com"
-                          value={(formData.reminders?.escalationRecipients || []).join(", ")}
-                          onChange={(e) => {
-                            const list = e.target.value
-                              .split(",")
-                              .map((s) => s.trim())
-                              .filter(Boolean);
-                            updateReminderField("escalationRecipients", list);
-                          }}
-                        />
-                      </FormGroup>
+                      <Alert color="info" className="fs-12px mt-3 mb-0">
+                        <Icon name="info" className="me-1" />
+                        <strong>System Alert Recipients:</strong> Reminder emails go to the administrators who receive system alerts (Super Admins, managed under Admin Management).
+                      </Alert>
                     </div>
                   </TabPane>
                 </TabContent>
