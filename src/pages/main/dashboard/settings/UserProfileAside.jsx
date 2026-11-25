@@ -136,6 +136,15 @@ const UserProfileAside = ({ updateSm, sm }) => {
           )}
           <li onClick={() => updateSm(false)}>
             <Link
+              to="/settings/kyc-tiers"
+              className={location.pathname === `/settings/kyc-tiers` ? "active" : ""}
+            >
+              <Icon name="shield-check"></Icon>
+              <span>KYC Tiers & Limits</span>
+            </Link>
+          </li>
+          <li onClick={() => updateSm(false)}>
+            <Link
               to="/settings/general-rates"
               className={location.pathname === `/settings/general-rates` ? "active" : ""}
             >

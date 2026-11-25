@@ -121,6 +121,8 @@ import DeviceAndIpPage from "../pages/main/dashboard/settings/DeviceAndIp";
 import EmailBannersPage from "../pages/main/dashboard/settings/EmailBanners";
 import AirtimeCashConfigPage from "../pages/main/dashboard/settings/AirtimeCashConfig";
 import SupportDeskPage from "../pages/main/dashboard/support/SupportDesk";
+import KycVerificationsPage from "../pages/main/dashboard/kyc/KycVerificationsPage";
+import KycTiersConfigPage from "../pages/main/dashboard/settings/KycTiersConfig";
 
 const routes = (
   <Route>
@@ -220,6 +222,7 @@ const routes = (
           <Route path="restricted-entities" element={<RestrictedEntityList />} />
 
           <Route path="user-management" element={<UserList />}></Route>
+          <Route path="kyc-verifications" element={<KycVerificationsPage />} />
           <Route path="activity-rewards" element={<ActivityRewardsPage />} />
           <Route path="leaderboard" element={<LeaderboardAdminPage />} />
           <Route path="user-details/:userId" element={<UserDetailsPage />}></Route>
@@ -250,6 +253,7 @@ const routes = (
             <Route path="cashbacks" element={<CashbacksMasterPage />} />
             <Route path="cache-management" element={<CacheManagementPage />} />
             <Route path="airtime-cash-config" element={<AirtimeCashConfigPage />} />
+            <Route path="kyc-tiers" element={<KycTiersConfigPage />} />
           </Route>
         </Route>
       </Route>

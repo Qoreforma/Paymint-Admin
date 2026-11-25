@@ -228,6 +228,12 @@ const menu = [
     permission: "users.view",
   },
   {
+    icon: "shield-check",
+    text: "KYC Verifications",
+    link: "/kyc-verifications",
+    permission: "users.view",
+  },
+  {
     icon: "award-fill",
     text: "Activity Rewards",
     link: "/activity-rewards",
@@ -452,6 +458,12 @@ const menu = [
     icon: "curve-down-right",
     text: "Spin & Win Rewards",
     link: "/settings/spin-rewards",
+    permission: "all",
+  },
+  {
+    icon: "shield-check",
+    text: "KYC Tiers & Limits",
+    link: "/settings/kyc-tiers",
     permission: "all",
   },
   {

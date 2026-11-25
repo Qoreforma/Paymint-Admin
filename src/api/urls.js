@@ -90,6 +90,14 @@ const BACKEND_URLS = {
     outages: "/support/outages",
     outage: (provider) => `/support/outages/${provider}`,
   },
+  kyc: {
+    configs: "/kyc/configs",
+    updateConfig: (tier) => `/kyc/configs/${tier}`,
+    pendingTier3: "/kyc/pending-tier3",
+    tier3Details: (id) => `/kyc/tier3/${id}`,
+    reviewTier3: (id) => `/kyc/tier3/${id}/review`,
+    overrideTier: (id) => `/kyc/users/${id}/tier-override`,
+  },
 };
 
 export default BACKEND_URLS;
