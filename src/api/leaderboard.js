@@ -144,14 +144,16 @@ export const useUpdateSeasonConfig = (seasonId) => {
   );
 };
 
-export const useUpdateSeasonDetails = (seasonId) => {
+export const useUpdateSeasonDetails = (defaultSeasonId) => {
   const queryClient = useQueryClient();
 
   return useMutation(
-    (payload) =>
-      toast.promise(
+    (payload) => {
+      const targetId = payload?.seasonId || defaultSeasonId;
+      const { seasonId: _omit, ...body } = payload || {};
+      return toast.promise(
         instance
-          .patch(`${BACKEND_URLS.leaderboard}/seasons/${seasonId}`, payload)
+          .patch(`${BACKEND_URLS.leaderboard}/seasons/${targetId}`, body)
           .then((res) => res?.data?.data),
         {
           loading: "Updating season dates...",
@@ -161,10 +163,12 @@ export const useUpdateSeasonDetails = (seasonId) => {
             err?.message ||
             "Failed to update season dates",
         }
-      ),
+      );
+    },
     {
-      onSuccess: () => {
-        queryClient.invalidateQueries(["LeaderboardSeason", seasonId]);
+      onSuccess: (_, payload) => {
+        const targetId = payload?.seasonId || defaultSeasonId;
+        queryClient.invalidateQueries(["LeaderboardSeason", targetId]);
         queryClient.invalidateQueries(["LeaderboardSeasons"]);
         queryClient.invalidateQueries(["LeaderboardAuditLogs"]);
       },
@@ -172,14 +176,16 @@ export const useUpdateSeasonDetails = (seasonId) => {
   );
 };
 
-export const useUpdateSeasonStatus = (seasonId) => {
+export const useUpdateSeasonStatus = (defaultSeasonId) => {
   const queryClient = useQueryClient();
 
   return useMutation(
-    (payload) =>
-      toast.promise(
+    (payload) => {
+      const targetId = payload?.seasonId || defaultSeasonId;
+      const { seasonId: _omit, ...body } = payload || {};
+      return toast.promise(
         instance
-          .patch(`${BACKEND_URLS.leaderboard}/seasons/${seasonId}/status`, payload)
+          .patch(`${BACKEND_URLS.leaderboard}/seasons/${targetId}/status`, body)
           .then((res) => res?.data?.data),
         {
           loading: "Updating season status...",
@@ -189,10 +195,12 @@ export const useUpdateSeasonStatus = (seasonId) => {
             err?.message ||
             "Failed to update season status",
         }
-      ),
+      );
+    },
     {
-      onSuccess: () => {
-        queryClient.invalidateQueries(["LeaderboardSeason", seasonId]);
+      onSuccess: (_, payload) => {
+        const targetId = payload?.seasonId || defaultSeasonId;
+        queryClient.invalidateQueries(["LeaderboardSeason", targetId]);
         queryClient.invalidateQueries(["LeaderboardSeasons"]);
         queryClient.invalidateQueries(["LeaderboardAuditLogs"]);
       },

@@ -133,7 +133,7 @@ const LeaderboardAdminPage = () => {
               <BlockHeadContent>
                 <div className="d-flex align-items-center gap-2">
                   <span className="badge bg-primary-dim text-primary fs-12px p-2 rounded">
-                    <Icon name="trophy-fill" className="fs-20px" />
+                    <Icon name="award" className="fs-20px" />
                   </span>
                   <div>
                     <BlockTitle tag="h4">Leaderboard & Leagues Management</BlockTitle>

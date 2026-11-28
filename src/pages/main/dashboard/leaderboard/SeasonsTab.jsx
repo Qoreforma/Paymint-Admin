@@ -111,12 +111,20 @@ const SeasonsTab = ({ onSelectSeasonForConfig }) => {
   };
 
   const handleCreateSubmit = () => {
+    // Ensure endDate covers the full end day (23:59:59.999Z) rather than midnight 00:00:00.000Z
+    const startIso = createForm.startDate.includes("T")
+      ? new Date(createForm.startDate).toISOString()
+      : `${createForm.startDate}T00:00:00.000Z`;
+    const endIso = createForm.endDate.includes("T")
+      ? new Date(createForm.endDate).toISOString()
+      : `${createForm.endDate}T23:59:59.999Z`;
+
     createSeason(
       {
         title: createForm.title,
         seasonId: createForm.seasonId || undefined,
-        startDate: new Date(createForm.startDate).toISOString(),
-        endDate: new Date(createForm.endDate).toISOString(),
+        startDate: startIso,
+        endDate: endIso,
       },
       {
         onSuccess: () => {
@@ -139,6 +147,7 @@ const SeasonsTab = ({ onSelectSeasonForConfig }) => {
     if (!editingSeason) return;
     updateDates(
       {
+        seasonId: editingSeason.seasonId,
         title: editDatesForm.title,
         startDate: editDatesForm.startDate ? new Date(editDatesForm.startDate).toISOString() : undefined,
         endDate: editDatesForm.endDate ? new Date(editDatesForm.endDate).toISOString() : undefined,
@@ -164,7 +173,7 @@ const SeasonsTab = ({ onSelectSeasonForConfig }) => {
     if (!season || !action) return;
 
     updateStatus(
-      { action },
+      { seasonId: season.seasonId, action },
       {
         onSuccess: () => {
           setConfirmActionModal({ isOpen: false, season: null, action: null });
