@@ -849,7 +849,7 @@ const UserDetailsPage = () => {
         <WithdrawalRestrictionModal
           isOpen={view.withdrawalRestriction}
           closeModal={closeModal}
-          user={user?.data?.user}
+          user={user?.data?.user || (userId ? { id: userId } : null)}
           onConfirm={handleWithdrawalRestrictionConfirm}
           isSubmitting={isUpdatingWithdrawalRestriction}
         />
