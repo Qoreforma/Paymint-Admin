@@ -427,42 +427,21 @@ const Details = ({ user, isLoading }) => {
                           : "Inactive"}
                       </span>
                     </Badge>
-                    {user?.data?.user?.influencerRules?.firstBillPayment?.rewardAmount != null
-                      ? `₦${user.data.user.influencerRules.firstBillPayment.rewardAmount.toLocaleString()}`
-                      : "Not configured"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Transaction Volume */}
-              <div className="profile-ud-item">
-                <div className="profile-ud wider">
-                  <span className="profile-ud-label">Transaction Volume Bonus</span>
-                  <span className="profile-ud-value">
-                    <Badge
-                      className="badge-sm badge-dot has-bg d-none d-sm-inline-flex me-2"
-                      color={
-                        user?.data?.user?.influencerRules?.transactionVolume?.isActive
-                          ? "success"
-                          : "danger"
-                      }
-                    >
-                      <span>
-                        {user?.data?.user?.influencerRules?.transactionVolume?.isActive
-                          ? "Active"
-                          : "Inactive"}
-                      </span>
-                    </Badge>
-                    {user?.data?.user?.influencerRules?.transactionVolume?.rewardAmount != null ? (
+                    {user?.data?.user?.influencerRules?.firstBillPayment?.rewardAmount != null ? (
                       <>
-                        Reward:{" "}
-                        <strong>
-                          ₦{user.data.user.influencerRules.transactionVolume.rewardAmount.toLocaleString()}
-                        </strong>
-                        {" | Target Vol.: "}
-                        <strong>
-                          ₦{(user?.data?.user?.influencerRules?.transactionVolume?.targetVolume ?? 0).toLocaleString()}
-                        </strong>
+                        ₦{user.data.user.influencerRules.firstBillPayment.rewardAmount.toLocaleString()}
+                        {user?.data?.user?.influencerRules?.firstBillPayment?.minTransactionAmount > 0 && (
+                          <span className="text-soft ms-2" style={{ fontSize: "12px" }}>
+                            (Min ₦
+                            {user.data.user.influencerRules.firstBillPayment.minTransactionAmount.toLocaleString()}
+                            )
+                          </span>
+                        )}
+                        {user?.data?.user?.influencerRules?.firstBillPayment?.transactionTypes?.length > 0 && (
+                          <span className="text-soft ms-2" style={{ fontSize: "12px" }}>
+                            [{user.data.user.influencerRules.firstBillPayment.transactionTypes.join(", ")}]
+                          </span>
+                        )}
                       </>
                     ) : (
                       "Not configured"
@@ -470,6 +449,35 @@ const Details = ({ user, isLoading }) => {
                   </span>
                 </div>
               </div>
+
+              {/* Cumulative Volume Thresholds (TH1, TH2, TH3) */}
+              {["th1", "th2", "th3"].map((tierKey, idx) => {
+                const tier = user?.data?.user?.influencerRules?.transactionVolumeTiers?.[tierKey];
+                return (
+                  <div className="profile-ud-item" key={tierKey}>
+                    <div className="profile-ud wider">
+                      <span className="profile-ud-label">Volume Threshold {idx + 1} (TH{idx + 1})</span>
+                      <span className="profile-ud-value">
+                        <Badge
+                          className="badge-sm badge-dot has-bg d-none d-sm-inline-flex me-2"
+                          color={tier?.isActive ? "success" : "danger"}
+                        >
+                          <span>{tier?.isActive ? "Active" : "Disabled"}</span>
+                        </Badge>
+                        {tier?.rewardAmount != null ? (
+                          <>
+                            Reward: <strong>₦{Number(tier.rewardAmount || 0).toLocaleString()}</strong>
+                            {" | Target: "}
+                            <strong>₦{Number(tier.targetVolume || 0).toLocaleString()}</strong>
+                          </>
+                        ) : (
+                          "Not configured"
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
 
               {/* KYC Completion */}
               <div className="profile-ud-item">
@@ -497,8 +505,112 @@ const Details = ({ user, isLoading }) => {
                 </div>
               </div>
 
+              {/* Referee First-Transaction Welcome Offer */}
+              <div className="profile-ud-item">
+                <div className="profile-ud wider">
+                  <span className="profile-ud-label">Referee Welcome Cashback</span>
+                  <span className="profile-ud-value">
+                    <Badge
+                      className="badge-sm badge-dot has-bg d-none d-sm-inline-flex me-2"
+                      color={
+                        user?.data?.user?.influencerRules?.refereeFirstTransaction?.isActive
+                          ? "success"
+                          : "danger"
+                      }
+                    >
+                      <span>
+                        {user?.data?.user?.influencerRules?.refereeFirstTransaction?.isActive
+                          ? "Active"
+                          : "Inactive"}
+                      </span>
+                    </Badge>
+                    {user?.data?.user?.influencerRules?.refereeFirstTransaction?.isActive ? (
+                      <>
+                        {user.data.user.influencerRules.refereeFirstTransaction.discountPercentage ?? 10}% (Cap ₦
+                        {(user.data.user.influencerRules.refereeFirstTransaction.cap ?? 200).toLocaleString()})
+                        {(user.data.user.influencerRules.refereeFirstTransaction.minTransactionAmount ?? 0) > 0 &&
+                          ` | Min ₦${user.data.user.influencerRules.refereeFirstTransaction.minTransactionAmount.toLocaleString()}`}
+                        {(user.data.user.influencerRules.refereeFirstTransaction.expiryDays ?? 0) > 0 &&
+                          ` | Expires in ${user.data.user.influencerRules.refereeFirstTransaction.expiryDays}d`}
+                      </>
+                    ) : (
+                      "Inactive"
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              {/* Social Links */}
+              {user?.data?.user?.influencerSocials &&
+                Object.values(user.data.user.influencerSocials).some(Boolean) && (
+                  <div className="profile-ud-item">
+                    <div className="profile-ud wider">
+                      <span className="profile-ud-label">Social Pages</span>
+                      <span className="profile-ud-value">
+                        {["instagram", "tiktok", "youtube", "twitter", "facebook", "other"]
+                          .filter((k) => user.data.user.influencerSocials[k])
+                          .map((k) => `${k.toUpperCase()}: ${user.data.user.influencerSocials[k]}`)
+                          .join(" • ")}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
             </div>
           </Block>
+
+          {/* ── Pending Rules (Queued for next week after current batch release) ── */}
+          {user?.data?.user?.pendingInfluencerRules && (
+            <Block className="mt-3">
+              <div className="alert alert-warning py-2 px-3 mb-2" style={{ fontSize: "12px" }}>
+                <strong>Pending Rules — Takes effect after this week&apos;s batch release</strong>
+                {user?.data?.user?.pendingInfluencerRulesUpdatedAt && (
+                  <span className="ms-2 text-soft">
+                    (Queued {new Date(user.data.user.pendingInfluencerRulesUpdatedAt).toLocaleString()})
+                  </span>
+                )}
+              </div>
+              <div className="profile-ud-list">
+                <div className="profile-ud-item">
+                  <div className="profile-ud wider">
+                    <span className="profile-ud-label">Pending Account / 1st Bill / KYC</span>
+                    <span className="profile-ud-value">
+                      Acct: {user.data.user.pendingInfluencerRules.accountCompletion?.isActive ? `₦${Number(user.data.user.pendingInfluencerRules.accountCompletion.rewardAmount || 0).toLocaleString()}` : "Off"}
+                      {" • "}
+                      1st Bill: {user.data.user.pendingInfluencerRules.firstBillPayment?.isActive ? `₦${Number(user.data.user.pendingInfluencerRules.firstBillPayment.rewardAmount || 0).toLocaleString()} (Min ₦${Number(user.data.user.pendingInfluencerRules.firstBillPayment.minTransactionAmount || 0).toLocaleString()})` : "Off"}
+                      {" • "}
+                      KYC: {user.data.user.pendingInfluencerRules.kycCompletion?.isActive ? `₦${Number(user.data.user.pendingInfluencerRules.kycCompletion.rewardAmount || 0).toLocaleString()}` : "Off"}
+                    </span>
+                  </div>
+                </div>
+                <div className="profile-ud-item">
+                  <div className="profile-ud wider">
+                    <span className="profile-ud-label">Pending Volume Tiers (TH1–TH3)</span>
+                    <span className="profile-ud-value">
+                      {["th1", "th2", "th3"]
+                        .map((k, idx) => {
+                          const t = user.data.user.pendingInfluencerRules.transactionVolumeTiers?.[k];
+                          return t?.isActive
+                            ? `TH${idx + 1}: ₦${Number(t.targetVolume || 0).toLocaleString()} → ₦${Number(t.rewardAmount || 0).toLocaleString()}`
+                            : `TH${idx + 1}: Off`;
+                        })
+                        .join(" | ")}
+                    </span>
+                  </div>
+                </div>
+                <div className="profile-ud-item">
+                  <div className="profile-ud wider">
+                    <span className="profile-ud-label">Pending Referee Offer</span>
+                    <span className="profile-ud-value">
+                      {user.data.user.pendingInfluencerRules.refereeFirstTransaction?.isActive
+                        ? `${user.data.user.pendingInfluencerRules.refereeFirstTransaction.discountPercentage ?? 10}% (Cap ₦${Number(user.data.user.pendingInfluencerRules.refereeFirstTransaction.cap ?? 200).toLocaleString()}, Min ₦${Number(user.data.user.pendingInfluencerRules.refereeFirstTransaction.minTransactionAmount || 0).toLocaleString()}, ${user.data.user.pendingInfluencerRules.refereeFirstTransaction.expiryDays || 0}d)`
+                        : "Inactive"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </Block>
+          )}
 
           <div className="nk-divider divider md"></div>
         </>

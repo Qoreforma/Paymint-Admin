@@ -600,3 +600,105 @@ export const useUpdatePreferredProvider = (userId) => {
     },
   );
 };
+
+export const useReviewInfluencerBonus = (userId) => {
+  const queryClient = useQueryClient();
+
+  return useMutation(
+    (payload) =>
+      toast.promise(
+        instance
+          .post(`${BACKEND_URLS.users}/${userId}/referrals/review`, payload)
+          .then((res) => res.data),
+        {
+          loading: "Updating referral review status...",
+          success: (res) => res?.message || "Referral bonus updated",
+          error: (err) => err?.response?.data?.message || "Failed to review referral bonus",
+        },
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["getSingleUser"]);
+        queryClient.invalidateQueries(["getAllUsers"]);
+      },
+    },
+  );
+};
+
+export const usePreviewInfluencerBatchRelease = (userId, enabled = false) => {
+  return useQuery(
+    ["previewInfluencerBatchRelease", userId],
+    async () => {
+      const response = await instance.get(
+        `${BACKEND_URLS.users}/${userId}/referrals/release-preview`,
+      );
+      return response.data;
+    },
+    {
+      enabled: Boolean(userId && enabled),
+      retry: false,
+      refetchOnWindowFocus: false,
+    },
+  );
+};
+
+export const useReleaseInfluencerBatch = (userId) => {
+  const queryClient = useQueryClient();
+
+  return useMutation(
+    (payload) =>
+      toast.promise(
+        instance
+          .post(`${BACKEND_URLS.users}/${userId}/referrals/release`, payload || {})
+          .then((res) => res.data),
+        {
+          loading: "Rechecking and releasing closed-week batch...",
+          success: (res) =>
+            res?.data?.requiresReconfirmation
+              ? res?.data?.message || "Rechecked amount changed. Please review and confirm again."
+              : res?.message || "Influencer batch released",
+          error: (err) =>
+            err?.response?.data?.message || "Failed to release influencer batch",
+        },
+      ),
+    {
+      onSuccess: (res) => {
+        if (res?.data?.requiresReconfirmation && res?.data?.preview) {
+          queryClient.setQueryData(["previewInfluencerBatchRelease", userId], {
+            ...res,
+            data: res.data.preview,
+          });
+          return;
+        }
+        queryClient.invalidateQueries(["getSingleUser"]);
+        queryClient.invalidateQueries(["getAllUsers"]);
+        queryClient.invalidateQueries(["previewInfluencerBatchRelease", userId]);
+      },
+    },
+  );
+};
+
+export const useClawbackPaidInfluencerBonus = (userId) => {
+  const queryClient = useQueryClient();
+
+  return useMutation(
+    (payload) =>
+      toast.promise(
+        instance
+          .post(`${BACKEND_URLS.users}/${userId}/referrals/clawback-paid`, payload)
+          .then((res) => res.data),
+        {
+          loading: "Recording post-payout clawback...",
+          success: (res) => res?.message || "Post-payout clawback recorded",
+          error: (err) =>
+            err?.response?.data?.message || "Failed to record clawback",
+        },
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["getSingleUser"]);
+        queryClient.invalidateQueries(["getAllUsers"]);
+      },
+    },
+  );
+};

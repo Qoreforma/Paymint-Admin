@@ -143,10 +143,34 @@ const UserList = () => {
     userType: "regular",
     influencerRules: {
       accountCompletion: { isActive: false, rewardAmount: 0 },
-      firstBillPayment: { isActive: false, rewardAmount: 0 },
-      transactionVolume: { isActive: false, rewardAmount: 0, targetVolume: 0 },
+      firstBillPayment: {
+        isActive: false,
+        rewardAmount: 0,
+        minTransactionAmount: 0,
+        transactionTypes: [],
+      },
+      transactionVolumeTiers: {
+        th1: { isActive: false, targetVolume: 0, rewardAmount: 0 },
+        th2: { isActive: false, targetVolume: 0, rewardAmount: 0 },
+        th3: { isActive: false, targetVolume: 0, rewardAmount: 0 },
+      },
       kycCompletion: { isActive: false, rewardAmount: 0 },
-      refereeFirstTransaction: { isActive: false, discountPercentage: 10, cap: 200 },
+      refereeFirstTransaction: {
+        isActive: false,
+        discountPercentage: 10,
+        cap: 200,
+        minTransactionAmount: 0,
+        expiryDays: 0,
+      },
+    },
+    influencerSocials: {
+      instagram: "",
+      tiktok: "",
+      youtube: "",
+      twitter: "",
+      facebook: "",
+      other: "",
+      notes: "",
     },
   });
 
@@ -214,11 +238,36 @@ const UserList = () => {
             firstBillPayment: {
               isActive: item?.influencerRules?.firstBillPayment?.isActive ?? false,
               rewardAmount: item?.influencerRules?.firstBillPayment?.rewardAmount ?? 0,
+              minTransactionAmount:
+                item?.influencerRules?.firstBillPayment?.minTransactionAmount ?? 0,
+              transactionTypes:
+                item?.influencerRules?.firstBillPayment?.transactionTypes ?? [],
             },
-            transactionVolume: {
-              isActive: item?.influencerRules?.transactionVolume?.isActive ?? false,
-              rewardAmount: item?.influencerRules?.transactionVolume?.rewardAmount ?? 0,
-              targetVolume: item?.influencerRules?.transactionVolume?.targetVolume ?? 0,
+            transactionVolumeTiers: {
+              th1: {
+                isActive:
+                  item?.influencerRules?.transactionVolumeTiers?.th1?.isActive ?? false,
+                targetVolume:
+                  item?.influencerRules?.transactionVolumeTiers?.th1?.targetVolume ?? 0,
+                rewardAmount:
+                  item?.influencerRules?.transactionVolumeTiers?.th1?.rewardAmount ?? 0,
+              },
+              th2: {
+                isActive:
+                  item?.influencerRules?.transactionVolumeTiers?.th2?.isActive ?? false,
+                targetVolume:
+                  item?.influencerRules?.transactionVolumeTiers?.th2?.targetVolume ?? 0,
+                rewardAmount:
+                  item?.influencerRules?.transactionVolumeTiers?.th2?.rewardAmount ?? 0,
+              },
+              th3: {
+                isActive:
+                  item?.influencerRules?.transactionVolumeTiers?.th3?.isActive ?? false,
+                targetVolume:
+                  item?.influencerRules?.transactionVolumeTiers?.th3?.targetVolume ?? 0,
+                rewardAmount:
+                  item?.influencerRules?.transactionVolumeTiers?.th3?.rewardAmount ?? 0,
+              },
             },
             kycCompletion: {
               isActive: item?.influencerRules?.kycCompletion?.isActive ?? false,
@@ -226,9 +275,24 @@ const UserList = () => {
             },
             refereeFirstTransaction: {
               isActive: item?.influencerRules?.refereeFirstTransaction?.isActive ?? false,
-              discountPercentage: item?.influencerRules?.refereeFirstTransaction?.discountPercentage ?? 10,
+              discountPercentage:
+                item?.influencerRules?.refereeFirstTransaction?.discountPercentage ?? 10,
               cap: item?.influencerRules?.refereeFirstTransaction?.cap ?? 200,
+              minTransactionAmount:
+                item?.influencerRules?.refereeFirstTransaction?.minTransactionAmount ?? 0,
+              expiryDays:
+                item?.influencerRules?.refereeFirstTransaction?.expiryDays ?? 0,
             },
+          },
+          pendingInfluencerRules: item?.pendingInfluencerRules || null,
+          influencerSocials: {
+            instagram: item?.influencerSocials?.instagram || "",
+            tiktok: item?.influencerSocials?.tiktok || "",
+            youtube: item?.influencerSocials?.youtube || "",
+            twitter: item?.influencerSocials?.twitter || "",
+            facebook: item?.influencerSocials?.facebook || "",
+            other: item?.influencerSocials?.other || "",
+            notes: item?.influencerSocials?.notes || "",
           },
         });
       }
@@ -247,9 +311,12 @@ const UserList = () => {
       targetUserId: userId,
       userType: data.userType,
     };
-    // Only include influencerRules when the type warrants it
+    // Only include influencerRules & socials when the type warrants it
     if (data.userType === "influencer" || data.userType === "micro-influencer") {
       payload.influencerRules = data.influencerRules;
+      if (data.influencerSocials) {
+        payload.influencerSocials = data.influencerSocials;
+      }
     }
     updateUserType(payload);
     closeModal();
@@ -784,6 +851,11 @@ const UserList = () => {
                               <div className="user-name">
                                 <span className="tb-lead ccap">
                                   {truncateText(`${item?.firstname} ${item?.lastname}`, 20)}{" "}
+                                  {(item?.userType === "influencer" || item?.userType === "micro-influencer") && (
+                                    <Badge className="badge-sm badge-dim ms-1" color="primary">
+                                      {item.userType === "micro-influencer" ? "Micro-Inf." : "Influencer"}
+                                    </Badge>
+                                  )}
                                 </span>
                                 <p className="text-primary fw-normal ">{truncateText(item.email, 20)}</p>
                               </div>

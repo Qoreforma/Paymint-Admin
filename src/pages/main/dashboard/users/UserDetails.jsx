@@ -408,11 +408,36 @@ const UserDetailsPage = () => {
       firstBillPayment: {
         isActive: user?.data?.user?.influencerRules?.firstBillPayment?.isActive ?? false,
         rewardAmount: user?.data?.user?.influencerRules?.firstBillPayment?.rewardAmount ?? 0,
+        minTransactionAmount:
+          user?.data?.user?.influencerRules?.firstBillPayment?.minTransactionAmount ?? 0,
+        transactionTypes:
+          user?.data?.user?.influencerRules?.firstBillPayment?.transactionTypes ?? [],
       },
-      transactionVolume: {
-        isActive: user?.data?.user?.influencerRules?.transactionVolume?.isActive ?? false,
-        rewardAmount: user?.data?.user?.influencerRules?.transactionVolume?.rewardAmount ?? 0,
-        targetVolume: user?.data?.user?.influencerRules?.transactionVolume?.targetVolume ?? 0,
+      transactionVolumeTiers: {
+        th1: {
+          isActive:
+            user?.data?.user?.influencerRules?.transactionVolumeTiers?.th1?.isActive ?? false,
+          targetVolume:
+            user?.data?.user?.influencerRules?.transactionVolumeTiers?.th1?.targetVolume ?? 0,
+          rewardAmount:
+            user?.data?.user?.influencerRules?.transactionVolumeTiers?.th1?.rewardAmount ?? 0,
+        },
+        th2: {
+          isActive:
+            user?.data?.user?.influencerRules?.transactionVolumeTiers?.th2?.isActive ?? false,
+          targetVolume:
+            user?.data?.user?.influencerRules?.transactionVolumeTiers?.th2?.targetVolume ?? 0,
+          rewardAmount:
+            user?.data?.user?.influencerRules?.transactionVolumeTiers?.th2?.rewardAmount ?? 0,
+        },
+        th3: {
+          isActive:
+            user?.data?.user?.influencerRules?.transactionVolumeTiers?.th3?.isActive ?? false,
+          targetVolume:
+            user?.data?.user?.influencerRules?.transactionVolumeTiers?.th3?.targetVolume ?? 0,
+          rewardAmount:
+            user?.data?.user?.influencerRules?.transactionVolumeTiers?.th3?.rewardAmount ?? 0,
+        },
       },
       kycCompletion: {
         isActive: user?.data?.user?.influencerRules?.kycCompletion?.isActive ?? false,
@@ -420,9 +445,24 @@ const UserDetailsPage = () => {
       },
       refereeFirstTransaction: {
         isActive: user?.data?.user?.influencerRules?.refereeFirstTransaction?.isActive ?? false,
-        discountPercentage: user?.data?.user?.influencerRules?.refereeFirstTransaction?.discountPercentage ?? 10,
+        discountPercentage:
+          user?.data?.user?.influencerRules?.refereeFirstTransaction?.discountPercentage ?? 10,
         cap: user?.data?.user?.influencerRules?.refereeFirstTransaction?.cap ?? 200,
+        minTransactionAmount:
+          user?.data?.user?.influencerRules?.refereeFirstTransaction?.minTransactionAmount ?? 0,
+        expiryDays:
+          user?.data?.user?.influencerRules?.refereeFirstTransaction?.expiryDays ?? 0,
       },
+    },
+    pendingInfluencerRules: user?.data?.user?.pendingInfluencerRules || null,
+    influencerSocials: {
+      instagram: user?.data?.user?.influencerSocials?.instagram || "",
+      tiktok: user?.data?.user?.influencerSocials?.tiktok || "",
+      youtube: user?.data?.user?.influencerSocials?.youtube || "",
+      twitter: user?.data?.user?.influencerSocials?.twitter || "",
+      facebook: user?.data?.user?.influencerSocials?.facebook || "",
+      other: user?.data?.user?.influencerSocials?.other || "",
+      notes: user?.data?.user?.influencerSocials?.notes || "",
     },
   };
 
@@ -432,6 +472,9 @@ const UserDetailsPage = () => {
     };
     if (data.userType === "influencer" || data.userType === "micro-influencer") {
       payload.influencerRules = data.influencerRules;
+      if (data.influencerSocials) {
+        payload.influencerSocials = data.influencerSocials;
+      }
     }
     updateUserType(payload);
     closeModal();
@@ -549,6 +592,42 @@ const UserDetailsPage = () => {
               </span>
             </div>
           </div>
+
+          {(user?.data?.user?.userType === "influencer" ||
+            user?.data?.user?.userType === "micro-influencer" ||
+            (user?.data?.wallet?.lockedReferralRewards ?? 0) > 0) && (
+            <div className="ud-balance-card ud-balance-card-commission">
+              <div className="ud-balance-icon">
+                <Icon name="lock" />
+              </div>
+              <div className="ud-balance-details">
+                <div className="ud-balance-label">
+                  <span>Referral Escrow</span>
+                  <span className="ud-balance-badge">Weekly</span>
+                </div>
+                <span className="ud-balance-amount text-warning">
+                  {formatter("NGN").format(user?.data?.wallet?.lockedReferralRewards ?? 0)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {(user?.data?.user?.clawbackFlagged || (user?.data?.user?.clawbackOwedBalance ?? 0) > 0) && (
+            <div className="ud-balance-card ud-balance-card-pnl-negative">
+              <div className="ud-balance-icon">
+                <Icon name="alert-circle" />
+              </div>
+              <div className="ud-balance-details">
+                <div className="ud-balance-label">
+                  <span>Clawback Owed</span>
+                  <span className="ud-balance-badge">Flagged</span>
+                </div>
+                <span className="ud-balance-amount text-danger">
+                  {formatter("NGN").format(user?.data?.user?.clawbackOwedBalance ?? 0)}
+                </span>
+              </div>
+            </div>
+          )}
 
           {typeof user?.data?.wallet?.commissionBalance === "number" && user?.data?.wallet?.commissionBalance > 0 && (
             <div className="ud-balance-card ud-balance-card-commission">
@@ -821,7 +900,17 @@ const UserDetailsPage = () => {
                     </div>
                   </TabPane>
                   <TabPane tabId="referral">
-                    <ReferralUserList list={user?.data?.referrals?.data} isLoading={isLoading} />
+                    <ReferralUserList
+                      list={user?.data?.referrals?.data}
+                      referralsData={user?.data?.referrals}
+                      userId={userId}
+                      userType={user?.data?.user?.userType}
+                      hasUpdatePermission={
+                        hasPermission("users.manage_wallet") ||
+                        hasPermission("finance.approve_withdrawals")
+                      }
+                      isLoading={isLoading}
+                    />
                   </TabPane>
                 </TabContent>
               </div>
