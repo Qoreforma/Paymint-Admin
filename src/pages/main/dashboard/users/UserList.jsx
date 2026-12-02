@@ -6,6 +6,7 @@ import {
   useGetAllUsers,
   useMarkAsFraud,
   useUpdateUserStatus,
+  useUpdateWithdrawalRestriction,
   useUpdateUserType,
   useBlacklistUser,
   useRestrictUser,
@@ -53,6 +54,7 @@ import DateRangeFilter from "../tables/date-range-filter";
 import AddModal from "./AddModal";
 import { filterStatus, userFilterOptions } from "./UserData";
 import UserTypeModal from "./userTypeModal";
+import WithdrawalRestrictionModal from "./WithdrawalRestrictionModal";
 import { usePermission } from "../../../../utils/usePermission";
 import SendAnnouncementModal from "./SendAnnouncement";
 import { useCreateAnnouncement } from "../../../../api/announcement";
@@ -120,6 +122,8 @@ const UserList = () => {
   const { isLoading: fetchingStat, data: userStat } = useGetUserStat(period, startDate, endDate);
   const { mutate: financeUser } = useFinanceUser(userId);
   const { mutate: updateUserStatus } = useUpdateUserStatus(userId);
+  const { mutate: updateWithdrawalRestriction, isLoading: isUpdatingWithdrawalRestriction } =
+    useUpdateWithdrawalRestriction(userId);
 
   const { mutate: updateUserType } = useUpdateUserType(userId);
 
@@ -131,7 +135,9 @@ const UserList = () => {
   const [view, setView] = useState({
     finance: false,
     userType: false,
+    withdrawalRestriction: false,
   });
+  const [restrictionTargetUser, setRestrictionTargetUser] = useState(null);
 
   const [formData, setFormData] = useState({
     userType: "regular",
@@ -253,6 +259,7 @@ const UserList = () => {
     setView({
       finance: type === "finance" ? true : false,
       userType: type === "userType" ? true : false,
+      withdrawalRestriction: type === "withdrawalRestriction" ? true : false,
     });
   };
 
@@ -274,12 +281,21 @@ const UserList = () => {
 
   // function to close the form modal
   const closeModal = () => {
-    setView({ finance: false, userType: false });
+    setView({ finance: false, userType: false, withdrawalRestriction: false });
+    setRestrictionTargetUser(null);
     resetForm();
 
     setShowAnnouncementModal(false);
     setSelected([]);
     setMultiple(false);
+  };
+
+  const handleWithdrawalRestrictionConfirm = (payload) => {
+    updateWithdrawalRestriction(payload, {
+      onSuccess: () => {
+        closeModal();
+      },
+    });
   };
 
   // Change Page
@@ -865,6 +881,11 @@ const UserList = () => {
                                 Deleted
                               </Badge>
                             )}
+                            {item?.withdrawalDisabled && (
+                              <Badge className="badge-sm badge-dim" color="warning">
+                                No Withdrawals
+                              </Badge>
+                            )}
                           </div>
                         </DataTableRow>
                         <DataTableRow className="nk-tb-col-tools">
@@ -960,6 +981,21 @@ const UserList = () => {
                                             <span>{item.status === "active" ? "Restrict" : "Unrestrict"} User</span>
                                           </DropdownItem>
                                         </li>
+                                        <li>
+                                          <DropdownItem
+                                            tag="a"
+                                            href="#withdrawal-restriction"
+                                            onClick={(ev) => {
+                                              ev.preventDefault();
+                                              setUserId(item?._id);
+                                              setRestrictionTargetUser(item);
+                                              toggleModal("withdrawalRestriction");
+                                            }}
+                                          >
+                                            <Icon name={item?.withdrawalDisabled ? "unlock" : "lock"}></Icon>
+                                            <span>{item?.withdrawalDisabled ? "Enable" : "Disable"} Withdrawals</span>
+                                          </DropdownItem>
+                                        </li>
                                       </>
                                     )}
                                     {item?.status !== "fraudulent" && hasPermission("users.suspend") && (
@@ -1033,6 +1069,14 @@ const UserList = () => {
           period={period}
           startDate={startDate}
           endDate={endDate}
+        />
+
+        <WithdrawalRestrictionModal
+          isOpen={view.withdrawalRestriction}
+          closeModal={closeModal}
+          user={restrictionTargetUser}
+          onConfirm={handleWithdrawalRestrictionConfirm}
+          isSubmitting={isUpdatingWithdrawalRestriction}
         />
       </Content>
     </React.Fragment>

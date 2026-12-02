@@ -27,6 +27,7 @@ import {
   useFinanceUser,
   useGetSingleUser,
   useUpdateUserStatus,
+  useUpdateWithdrawalRestriction,
   useUpdateUserType,
   useGetUserWalletTransactions,
   useGetUserServiceTransactions,
@@ -36,6 +37,7 @@ import Head from "../../../../layout/head/Head";
 import FaqTable from "../faq/faqTable";
 import AddModal from "./AddModal";
 import UserTypeModal from "./userTypeModal";
+import WithdrawalRestrictionModal from "./WithdrawalRestrictionModal";
 import Details from "./details/details";
 import ReferralUserList from "./details/referral-table";
 import { formatter } from "../../../../utils/Utils";
@@ -136,6 +138,8 @@ const UserDetailsPage = () => {
 
   const { mutate: financeUser } = useFinanceUser(userId);
   const { mutate: updateUserStatus } = useUpdateUserStatus(userId);
+  const { mutate: updateWithdrawalRestriction, isLoading: isUpdatingWithdrawalRestriction } =
+    useUpdateWithdrawalRestriction(userId);
   const { mutate: updateUserType } = useUpdateUserType(userId);
 
   const userSummary = user?.data?.summary;
@@ -334,6 +338,26 @@ const UserDetailsPage = () => {
                   </DropdownItem>
                 </li>
               )}
+              {hasPermission("users.suspend") && (
+                <li>
+                  <DropdownItem
+                    tag="a"
+                    href="#withdrawal-restriction"
+                    onClick={(ev) => {
+                      ev.preventDefault();
+                      toggleModal("withdrawalRestriction");
+                    }}
+                  >
+                    <Icon
+                      name={user?.data?.user?.withdrawalDisabled ? "unlock" : "lock"}
+                      className={user?.data?.user?.withdrawalDisabled ? "text-success" : "text-warning"}
+                    ></Icon>
+                    <span className={user?.data?.user?.withdrawalDisabled ? "text-success" : "text-warning"}>
+                      {user?.data?.user?.withdrawalDisabled ? "Enable Withdrawals" : "Disable Withdrawals"}
+                    </span>
+                  </DropdownItem>
+                </li>
+              )}
               {user?.data?.user?.status !== "fraudulent" && hasPermission("users.suspend") && (
                 <li>
                   <DropdownItem
@@ -363,12 +387,14 @@ const UserDetailsPage = () => {
   const [view, setView] = useState({
     finance: false,
     userType: false,
+    withdrawalRestriction: false,
   });
 
   const toggleModal = (type) => {
     setView({
       finance: type === "finance",
       userType: type === "userType",
+      withdrawalRestriction: type === "withdrawalRestriction",
     });
   };
 
@@ -420,11 +446,19 @@ const UserDetailsPage = () => {
   };
 
   const closeModal = () => {
-    setView({ finance: false, userType: false });
+    setView({ finance: false, userType: false, withdrawalRestriction: false });
     resetForm();
 
     setShowAnnouncementModal(false);
     setSelected([]);
+  };
+
+  const handleWithdrawalRestrictionConfirm = (payload) => {
+    updateWithdrawalRestriction(payload, {
+      onSuccess: () => {
+        closeModal();
+      },
+    });
   };
 
   return (
@@ -458,6 +492,11 @@ const UserDetailsPage = () => {
                 {(user?.data?.user?.isDeleted || user?.data?.user?.deletedAt) && (
                   <span className="badge badge-sm badge-dim rounded-pill bg-danger-dim text-danger">
                     Deleted
+                  </span>
+                )}
+                {user?.data?.user?.withdrawalDisabled && (
+                  <span className="badge badge-sm badge-dim rounded-pill bg-warning-dim text-warning">
+                    Withdrawals Disabled
                   </span>
                 )}
               </div>
@@ -805,6 +844,14 @@ const UserDetailsPage = () => {
           modal={showAnnouncementModal}
           createFunction={createAnnouncement}
           selectedUsers={selected}
+        />
+
+        <WithdrawalRestrictionModal
+          isOpen={view.withdrawalRestriction}
+          closeModal={closeModal}
+          user={user?.data?.user}
+          onConfirm={handleWithdrawalRestrictionConfirm}
+          isSubmitting={isUpdatingWithdrawalRestriction}
         />
       </Content>
     </>

@@ -206,6 +206,43 @@ export const useUpdateUserStatus = (id) => {
   );
 };
 
+export const useUpdateWithdrawalRestriction = (id) => {
+  const queryClient = useQueryClient();
+
+  return useMutation(
+    (data) => {
+      const targetId = data?.userId || id;
+      return toast.promise(
+        instance
+          .put(BACKEND_URLS.users + `/${targetId}/withdrawal-restriction`, {
+            disabled: Boolean(data?.disabled),
+            ...(data?.reason !== undefined ? { reason: data.reason } : {}),
+          })
+          .then((res) => res.data)
+          .catch((err) => {
+            throw err;
+          }),
+        {
+          success: (res) => res?.message || "Withdrawal restriction updated",
+          loading: "Updating restriction...",
+          error: (err) => err?.response?.data?.message || "Failed to update withdrawal restriction",
+        },
+        {
+          style: {
+            minWidth: "180px",
+          },
+        },
+      );
+    },
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["getAllUsers"]);
+        queryClient.invalidateQueries(["getSingleUser"]);
+      },
+    },
+  );
+};
+
 export const useRestrictUser = (id) => {
   const queryClient = useQueryClient();
 

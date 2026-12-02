@@ -228,6 +228,38 @@ const Details = ({ user, isLoading }) => {
               </span>
             </div>
           </div>
+          <div className="profile-ud-item">
+            <div className="profile-ud wider">
+              <span className="profile-ud-label">Withdrawals &amp; P2P</span>
+              <span className="profile-ud-value">
+                {user?.data?.user?.withdrawalDisabled ? (
+                  <Badge color="warning">Disabled</Badge>
+                ) : (
+                  <Badge color="success">Enabled</Badge>
+                )}
+              </span>
+            </div>
+          </div>
+          {user?.data?.user?.withdrawalDisabled && user?.data?.user?.withdrawalDisabledAt && (
+            <div className="profile-ud-item">
+              <div className="profile-ud wider">
+                <span className="profile-ud-label">Disabled At</span>
+                <span className="profile-ud-value text-warning">
+                  {formatDateWithTime(user.data.user.withdrawalDisabledAt)}
+                </span>
+              </div>
+            </div>
+          )}
+          {user?.data?.user?.withdrawalDisabled && user?.data?.user?.withdrawalDisabledReason && (
+            <div className="profile-ud-item">
+              <div className="profile-ud wider">
+                <span className="profile-ud-label">Restriction Reason</span>
+                <span className="profile-ud-value text-soft">
+                  {user.data.user.withdrawalDisabledReason}
+                </span>
+              </div>
+            </div>
+          )}
           {(user?.data?.user?.isDeleted || user?.data?.user?.deletedAt) && (
             <div className="profile-ud-item">
               <div className="profile-ud wider">
