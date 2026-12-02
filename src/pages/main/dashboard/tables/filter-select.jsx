@@ -72,6 +72,7 @@ export const FilterOptions = ({ options = [], showDate = false }) => {
   const resetFilter = () => {
     setSearchParams((prev) => {
       const newParams = new URLSearchParams();
+      if (prev.get("tab")) newParams.set("tab", prev.get("tab"));
       if (prev.get("search")) newParams.set("search", prev.get("search"));
       if (prev.get("limit")) newParams.set("limit", prev.get("limit"));
       newParams.set("page", "1");

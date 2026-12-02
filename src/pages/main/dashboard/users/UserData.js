@@ -31,11 +31,20 @@ export const userFilterOptions = [
   },
   {
     name: "versionFilter",
+    label: "App Version",
     options: [
       { label: "All Versions", value: "" },
       { label: "Latest Version", value: "latest" },
       { label: "Old Version", value: "old" },
       { label: "No Version", value: "none" },
+    ],
+  },
+  {
+    name: "includeDeleted",
+    label: "Deleted Accounts",
+    options: [
+      { label: "Hide Deleted (Default)", value: "" },
+      { label: "Include Deleted Users", value: "true" },
     ],
   },
 ];

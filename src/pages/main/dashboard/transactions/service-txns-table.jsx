@@ -173,6 +173,9 @@ export const ServiceTransactionTable = ({
   showStats,
   hideFilter = false,
   showType = true,
+  summary = null,
+  showUserSummary = false,
+  searchPlaceholder = "reference",
 }) => {
   const { hasPermission } = usePermission();
 
@@ -597,6 +600,35 @@ export const ServiceTransactionTable = ({
 
       <Block>
         <Card>
+          {showUserSummary && summary && (
+            <div className="ud-tab-summary-strip">
+              <div className="ud-tab-summary-item">
+                <span className="ud-tab-summary-label">Total Traded</span>
+                <span className="ud-tab-summary-value text-primary">
+                  {formatter("NGN").format(summary.totalTraded ?? 0)}
+                </span>
+                <span className="ud-tab-summary-meta">Successful service volume</span>
+              </div>
+              <div className="ud-tab-summary-item">
+                <span className="ud-tab-summary-label">Service Transactions</span>
+                <span className="ud-tab-summary-value">
+                  {(summary.successfulCount ?? 0).toLocaleString()} / {(summary.totalCount ?? 0).toLocaleString()}
+                </span>
+                <span className="ud-tab-summary-meta">Successful vs total matching</span>
+              </div>
+              <div className="ud-tab-summary-item">
+                <span className="ud-tab-summary-label">Service P/L</span>
+                <span
+                  className={`ud-tab-summary-value ${
+                    (summary.totalProfitLoss ?? 0) >= 0 ? "text-success" : "text-danger"
+                  }`}
+                >
+                  {formatter("NGN").format(summary.totalProfitLoss ?? 0)}
+                </span>
+                <span className="ud-tab-summary-meta">Across successful service transactions</span>
+              </div>
+            </div>
+          )}
           {!hideFilter && (
             <Nav tabs className="nav nav-tabs nav-tabs-card">
               {ServicesFilterOptions[0]?.options?.map((item, index) => (
@@ -657,7 +689,7 @@ export const ServiceTransactionTable = ({
                 </ul>
               </div>
               {/* Search component */}
-              <Search onSearch={onSearch} setonSearch={setonSearch} placeholder="reference" />
+              <Search onSearch={onSearch} setonSearch={setonSearch} placeholder={searchPlaceholder} />
             </div>
           </div>
           {hasActiveFilterPills && (

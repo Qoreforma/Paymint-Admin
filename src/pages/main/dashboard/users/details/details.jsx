@@ -228,6 +228,16 @@ const Details = ({ user, isLoading }) => {
               </span>
             </div>
           </div>
+          {(user?.data?.user?.isDeleted || user?.data?.user?.deletedAt) && (
+            <div className="profile-ud-item">
+              <div className="profile-ud wider">
+                <span className="profile-ud-label">Account Deleted At</span>
+                <span className="profile-ud-value text-danger fw-medium">
+                  {user?.data?.user?.deletedAt ? formatDateWithTime(user.data.user.deletedAt) : "Deleted"}
+                </span>
+              </div>
+            </div>
+          )}
           {/* <div className="profile-ud-item">
             <div className="profile-ud wider">
               <span className="profile-ud-label">Last IP address:</span>

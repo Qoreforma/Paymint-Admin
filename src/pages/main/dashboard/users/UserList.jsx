@@ -100,6 +100,7 @@ const UserList = () => {
   const userType = searchParams.get("userType") || "";
   const bvnVerified = searchParams.get("bvnVerified") || "";
   const versionFilter = searchParams.get("versionFilter") || "";
+  const includeDeleted = searchParams.get("includeDeleted") || "";
 
   const { isLoading, data: users } = useGetAllUsers(
     currentPage,
@@ -114,6 +115,7 @@ const UserList = () => {
     userType,
     bvnVerified,
     versionFilter,
+    includeDeleted,
   );
   const { isLoading: fetchingStat, data: userStat } = useGetUserStat(period, startDate, endDate);
   const { mutate: financeUser } = useFinanceUser(userId);
@@ -851,12 +853,19 @@ const UserList = () => {
                         </DataTableRow>
                         <DataTableRow size={"md"}>
                           <span className={`dot bg-${statusColor(item.status)} d-sm-none`}></span>
-                          <Badge
-                            className="badge-sm badge-dot has-bg d-none d-sm-inline-flex "
-                            color={statusColor(item.status)}
-                          >
-                            <span className="ccap ">{item.status}</span>
-                          </Badge>
+                          <div className="d-inline-flex align-items-center gap-1 flex-wrap">
+                            <Badge
+                              className="badge-sm badge-dot has-bg d-none d-sm-inline-flex "
+                              color={statusColor(item.status)}
+                            >
+                              <span className="ccap ">{item.status}</span>
+                            </Badge>
+                            {item?.deletedAt && (
+                              <Badge className="badge-sm badge-dim" color="danger">
+                                Deleted
+                              </Badge>
+                            )}
+                          </div>
                         </DataTableRow>
                         <DataTableRow className="nk-tb-col-tools">
                           <ul className="nk-tb-actions gx-1">

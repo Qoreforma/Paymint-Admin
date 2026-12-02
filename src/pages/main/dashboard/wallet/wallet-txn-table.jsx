@@ -54,7 +54,17 @@ import ReverseModal from "../transactions/modals/reverse-transaction";
 import { usePermission } from "../../../../utils/usePermission";
 import DateRangeFilter from "../tables/date-range-filter";
 
-const WalletTxnTable = ({ type, data, isLoading, showStats, hideFilter = false }) => {
+const WalletTxnTable = ({
+  type,
+  data,
+  isLoading,
+  showStats,
+  hideFilter = false,
+  summary = null,
+  showUserSummary = false,
+  filterOptions = WalletFilterOptions,
+  searchPlaceholder = "reference number",
+}) => {
   const { hasPermission } = usePermission();
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -298,6 +308,39 @@ const WalletTxnTable = ({ type, data, isLoading, showStats, hideFilter = false }
         ))}
       <Block>
         <Card>
+          {showUserSummary && summary && (
+            <div className="ud-tab-summary-strip">
+              <div className="ud-tab-summary-item">
+                <span className="ud-tab-summary-label">Total Deposits</span>
+                <span className="ud-tab-summary-value text-success">
+                  {formatter("NGN").format(summary.totalDeposits ?? 0)}
+                </span>
+                <span className="ud-tab-summary-meta">
+                  {(summary.depositCount ?? 0).toLocaleString()} successful
+                </span>
+              </div>
+              <div className="ud-tab-summary-item">
+                <span className="ud-tab-summary-label">Total Withdrawals</span>
+                <span className="ud-tab-summary-value">
+                  {formatter("NGN").format(summary.totalWithdrawals ?? 0)}
+                </span>
+                <span className="ud-tab-summary-meta">
+                  {(summary.withdrawalCount ?? 0).toLocaleString()} successful
+                </span>
+              </div>
+              <div className="ud-tab-summary-item">
+                <span className="ud-tab-summary-label">Wallet P/L</span>
+                <span
+                  className={`ud-tab-summary-value ${
+                    (summary.totalProfitLoss ?? 0) >= 0 ? "text-success" : "text-danger"
+                  }`}
+                >
+                  {formatter("NGN").format(summary.totalProfitLoss ?? 0)}
+                </span>
+                <span className="ud-tab-summary-meta">Across successful wallet transactions</span>
+              </div>
+            </div>
+          )}
           {!hideFilter && (
             <Nav tabs className="nav nav-tabs nav-tabs-card">
               {WalletFilterOptions[0]?.options?.map((item, index) => (
@@ -343,7 +386,7 @@ const WalletTxnTable = ({ type, data, isLoading, showStats, hideFilter = false }
                   </li>
                   <li className="btn-toolbar-sep"></li>
                   <li>
-                    <FilterOptions options={WalletFilterOptions} showDate />
+                    <FilterOptions options={filterOptions} showDate />
                   </li>
                   <li>
                     <UncontrolledDropdown>
@@ -358,7 +401,7 @@ const WalletTxnTable = ({ type, data, isLoading, showStats, hideFilter = false }
                 </ul>
               </div>
               {/* Search component */}
-              <Search onSearch={onSearch} setonSearch={setonSearch} placeholder="reference number" />
+              <Search onSearch={onSearch} setonSearch={setonSearch} placeholder={searchPlaceholder} />
             </div>
           </div>
           <div className="card-inner-group">

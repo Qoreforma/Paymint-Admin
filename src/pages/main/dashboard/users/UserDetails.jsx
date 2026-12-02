@@ -27,15 +27,13 @@ import {
   useFinanceUser,
   useGetSingleUser,
   useUpdateUserStatus,
-  useMarkAsFraud,
-  useBlacklistUser,
   useUpdateUserType,
+  useGetUserWalletTransactions,
+  useGetUserServiceTransactions,
 } from "../../../../api/users/user";
 import Content from "../../../../layout/content/Content";
 import Head from "../../../../layout/head/Head";
 import FaqTable from "../faq/faqTable";
-import { TransactionTable } from "../transactions/table";
-import WithdrawalTable from "../wallet/table";
 import AddModal from "./AddModal";
 import UserTypeModal from "./userTypeModal";
 import Details from "./details/details";
@@ -43,7 +41,7 @@ import ReferralUserList from "./details/referral-table";
 import { formatter } from "../../../../utils/Utils";
 import GiftcardTable from "../giftcards/table";
 import WalletTxnTable from "../wallet/wallet-txn-table";
-import { useGetAllTransactions, useGetWalletTransactions } from "../../../../api/transactions";
+import { UserWalletFilterOptions } from "../wallet/data";
 import { ServiceTransactionTable } from "../transactions/service-txns-table";
 import { useGetGiftcardTransactions } from "../../../../api/giftcard";
 import { useGetAssetsTransactions } from "../../../../api/assets";
@@ -68,33 +66,48 @@ const UserDetailsPage = () => {
   const currentPage = searchParams.get("page") ?? 1;
   const status = searchParams.get("status") ?? "";
   const search = searchParams.get("search") ?? "";
+  const type = searchParams.get("type") ?? "";
+  const serviceType = searchParams.get("serviceType") ?? "";
+  const service = searchParams.get("service") ?? "";
+  const provider = searchParams.get("provider") ?? "";
   const channel = searchParams.get("channel") ?? "";
   const startDate = searchParams.get("startDate") ?? "";
   const endDate = searchParams.get("endDate") ?? "";
 
   const { mutate: createAnnouncement } = useCreateAnnouncement();
 
-  // Wallet Transactions
-  const { isLoading: fetchingTransactions, data: userWalletTransactions } = useGetWalletTransactions(
+  // Wallet Transactions (user-scoped endpoint with per-user summary)
+  const { isLoading: fetchingTransactions, data: userWalletTransactions } = useGetUserWalletTransactions(
+    userId,
     currentPage,
     itemsPerPage,
-    status,
-    search,
-    startDate,
-    endDate,
-    userId,
+    {
+      status,
+      search,
+      type,
+      provider,
+      startDate,
+      endDate,
+    },
+    { enabled: Boolean(userId && activeTab === "wallet") },
   );
 
-  //  Service Transactions
-  const { isLoading: fetchingServiceTxns, data: userServiceTransactions } = useGetAllTransactions(
+  // Service Transactions (user-scoped endpoint with per-user summary)
+  const { isLoading: fetchingServiceTxns, data: userServiceTransactions } = useGetUserServiceTransactions(
+    userId,
     currentPage,
     itemsPerPage,
-    status,
-    search,
-    channel,
-    startDate,
-    endDate,
-    userId,
+    {
+      status,
+      search,
+      type: serviceType || type,
+      provider,
+      channel,
+      service,
+      startDate,
+      endDate,
+    },
+    { enabled: Boolean(userId && activeTab === "services") },
   );
 
   const { isLoading: fetchingGiftcards, data: giftcards } = useGetGiftcardTransactions(
@@ -123,9 +136,9 @@ const UserDetailsPage = () => {
 
   const { mutate: financeUser } = useFinanceUser(userId);
   const { mutate: updateUserStatus } = useUpdateUserStatus(userId);
-  const { mutate: markAsFraud } = useMarkAsFraud(userId);
-  const { mutate: toggleBlacklist } = useBlacklistUser(userId);
   const { mutate: updateUserType } = useUpdateUserType(userId);
+
+  const userSummary = user?.data?.summary;
 
   const copyAccountDetails = (id, data) => {
     let account = data?.find((item) => item?._id === id);
@@ -322,12 +335,7 @@ const UserDetailsPage = () => {
                 </li>
               )}
               {user?.data?.user?.status !== "fraudulent" && hasPermission("users.suspend") && (
-                <li
-                  onClick={() => {
-                    markAsFraud();
-                    // updateUserStatus();
-                  }}
-                >
+                <li>
                   <DropdownItem
                     tag="a"
                     href="#suspend"
@@ -439,10 +447,17 @@ const UserDetailsPage = () => {
                     className={`badge badge-sm badge-dim rounded-pill ${
                       user?.data?.user?.status === "active"
                         ? "bg-success-dim text-success"
+                        : user?.data?.user?.status === "suspended" || user?.data?.user?.status === "fraudulent"
+                        ? "bg-danger-dim text-danger"
                         : "bg-warning-dim text-warning"
                     }`}
                   >
                     {user?.data?.user?.status}
+                  </span>
+                )}
+                {(user?.data?.user?.isDeleted || user?.data?.user?.deletedAt) && (
+                  <span className="badge badge-sm badge-dim rounded-pill bg-danger-dim text-danger">
+                    Deleted
                   </span>
                 )}
               </div>
@@ -508,6 +523,79 @@ const UserDetailsPage = () => {
                 </span>
               </div>
             </div>
+          )}
+
+          {userSummary && (
+            <>
+              <div className="ud-balance-card ud-balance-card-deposits">
+                <div className="ud-balance-icon">
+                  <Icon name="arrow-down-left" />
+                </div>
+                <div className="ud-balance-details">
+                  <span className="ud-balance-label">Total Deposits</span>
+                  <span className="ud-balance-amount text-success">
+                    {formatter("NGN").format(userSummary.totalDeposits ?? 0)}
+                  </span>
+                  <span className="ud-balance-subtext">
+                    {(userSummary.totalDepositCount ?? 0).toLocaleString()} successful
+                  </span>
+                </div>
+              </div>
+
+              <div className="ud-balance-card ud-balance-card-withdrawals">
+                <div className="ud-balance-icon">
+                  <Icon name="arrow-up-right" />
+                </div>
+                <div className="ud-balance-details">
+                  <span className="ud-balance-label">Total Withdrawals</span>
+                  <span className="ud-balance-amount">
+                    {formatter("NGN").format(userSummary.totalWithdrawals ?? 0)}
+                  </span>
+                  <span className="ud-balance-subtext">
+                    {(userSummary.totalWithdrawalCount ?? 0).toLocaleString()} successful
+                  </span>
+                </div>
+              </div>
+
+              <div className="ud-balance-card ud-balance-card-traded">
+                <div className="ud-balance-icon">
+                  <Icon name="activity" />
+                </div>
+                <div className="ud-balance-details">
+                  <span className="ud-balance-label">Service Traded</span>
+                  <span className="ud-balance-amount text-primary">
+                    {formatter("NGN").format(userSummary.totalServiceTraded ?? 0)}
+                  </span>
+                  <span className="ud-balance-subtext">
+                    {(userSummary.totalServiceCount ?? 0).toLocaleString()} successful
+                  </span>
+                </div>
+              </div>
+
+              <div
+                className={`ud-balance-card ${
+                  (userSummary.totalProfitLoss ?? 0) < 0 ? "ud-balance-card-pnl-negative" : "ud-balance-card-pnl"
+                }`}
+              >
+                <div className="ud-balance-icon">
+                  <Icon name="bar-chart" />
+                </div>
+                <div className="ud-balance-details">
+                  <span className="ud-balance-label">Total P/L</span>
+                  <span
+                    className={`ud-balance-amount ${
+                      (userSummary.totalProfitLoss ?? 0) >= 0 ? "text-success" : "text-danger"
+                    }`}
+                  >
+                    {formatter("NGN").format(userSummary.totalProfitLoss ?? 0)}
+                  </span>
+                  <span className="ud-balance-subtext">
+                    Wallet: {formatter("NGN").format(userSummary.walletProfitLoss ?? 0)} &bull; Svc:{" "}
+                    {formatter("NGN").format(userSummary.serviceProfitLoss ?? 0)}
+                  </span>
+                </div>
+              </div>
+            </>
           )}
         </div>
 
@@ -638,7 +726,11 @@ const UserDetailsPage = () => {
                   <TabPane tabId="wallet">
                     <WalletTxnTable
                       data={userWalletTransactions?.data}
+                      summary={userWalletTransactions?.data?.summary}
+                      showUserSummary={true}
                       showStats={false}
+                      filterOptions={UserWalletFilterOptions}
+                      searchPlaceholder="reference, remark"
                       type={"all"}
                       isLoading={fetchingTransactions}
                     />
@@ -647,6 +739,9 @@ const UserDetailsPage = () => {
                     <ServiceTransactionTable
                       showStats={false}
                       data={userServiceTransactions?.data}
+                      summary={userServiceTransactions?.data?.summary}
+                      showUserSummary={true}
+                      searchPlaceholder="reference, phone, meter..."
                       isLoading={fetchingServiceTxns}
                     />
                   </TabPane>

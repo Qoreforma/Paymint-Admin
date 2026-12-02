@@ -16,6 +16,7 @@ export const useGetAllUsers = (
   userType = "",
   bvnVerified = "",
   versionFilter = "",
+  includeDeleted = "",
 ) => {
   const params = new URLSearchParams();
   if (currentPage) params.append("page", currentPage);
@@ -30,6 +31,7 @@ export const useGetAllUsers = (
   if (userType) params.append("userType", userType);
   if (bvnVerified) params.append("bvnVerified", bvnVerified);
   if (versionFilter) params.append("versionFilter", versionFilter);
+  if (includeDeleted) params.append("includeDeleted", includeDeleted);
 
   const queryString = params.toString();
 
@@ -48,6 +50,7 @@ export const useGetAllUsers = (
       userType,
       bvnVerified,
       versionFilter,
+      includeDeleted,
     ],
     async () => {
       const request = await instance
@@ -68,7 +71,7 @@ export const useGetAllUsers = (
 
 export const useGetSingleUser = (id) => {
   return useQuery(
-    ["getSingleUser"],
+    ["getSingleUser", id],
     async () => {
       const request = await instance
         .get(BACKEND_URLS.users + `/${id}?include=relations`)
@@ -80,6 +83,89 @@ export const useGetSingleUser = (id) => {
       return request;
     },
     {
+      enabled: Boolean(id),
+      retry: 1,
+      refetchOnWindowFocus: false,
+      retryDelay: 3000,
+    },
+  );
+};
+
+export const useGetUserWalletTransactions = (
+  userId,
+  page = 1,
+  limit = 100,
+  filters = {},
+  options = {},
+) => {
+  const { status = "", search = "", type = "", provider = "", startDate = "", endDate = "" } = filters;
+  const params = new URLSearchParams();
+  params.append("page", page);
+  params.append("limit", limit);
+  if (status) params.append("status", status);
+  if (search) params.append("search", search);
+  if (type) params.append("type", type);
+  if (provider) params.append("provider", provider);
+  if (startDate) params.append("startDate", startDate);
+  if (endDate) params.append("endDate", endDate);
+
+  const queryString = params.toString();
+
+  return useQuery(
+    ["getUserWalletTransactions", userId, page, limit, status, search, type, provider, startDate, endDate],
+    async () => {
+      const request = await instance
+        .get(`${BACKEND_URLS.users}/${userId}/wallet-transactions?${queryString}`)
+        .then((res) => res?.data)
+        .catch((err) => {
+          throw err;
+        });
+      return request;
+    },
+    {
+      enabled: options.enabled ?? Boolean(userId),
+      retry: 1,
+      refetchOnWindowFocus: false,
+      retryDelay: 3000,
+    },
+  );
+};
+
+export const useGetUserServiceTransactions = (
+  userId,
+  page = 1,
+  limit = 100,
+  filters = {},
+  options = {},
+) => {
+  const { status = "", search = "", type = "", provider = "", channel = "", service = "", startDate = "", endDate = "" } = filters;
+  const params = new URLSearchParams();
+  params.append("page", page);
+  params.append("limit", limit);
+  if (status) params.append("status", status);
+  if (search) params.append("search", search);
+  if (type) params.append("type", type);
+  if (provider) params.append("provider", provider);
+  if (channel) params.append("channel", channel);
+  if (service) params.append("service", service);
+  if (startDate) params.append("startDate", startDate);
+  if (endDate) params.append("endDate", endDate);
+
+  const queryString = params.toString();
+
+  return useQuery(
+    ["getUserServiceTransactions", userId, page, limit, status, search, type, provider, channel, service, startDate, endDate],
+    async () => {
+      const request = await instance
+        .get(`${BACKEND_URLS.users}/${userId}/service-transactions?${queryString}`)
+        .then((res) => res?.data)
+        .catch((err) => {
+          throw err;
+        });
+      return request;
+    },
+    {
+      enabled: options.enabled ?? Boolean(userId),
       retry: 1,
       refetchOnWindowFocus: false,
       retryDelay: 3000,
@@ -102,7 +188,7 @@ export const useUpdateUserStatus = (id) => {
         {
           success: "User status updated",
           loading: "Please wait...",
-          error: "Something happened",
+          error: (err) => err?.response?.data?.message || "Failed to update user status",
         },
         {
           style: {
@@ -283,6 +369,7 @@ export const useFinanceUser = (id) => {
         queryClient.invalidateQueries(["getAllUsers"]);
         queryClient.invalidateQueries(["getSingleUser"]);
         queryClient.invalidateQueries(["getWalletTransactions"]);
+        queryClient.invalidateQueries(["getUserWalletTransactions"]);
       },
     },
   );
