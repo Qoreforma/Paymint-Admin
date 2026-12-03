@@ -19,6 +19,7 @@ import {
   Progress,
 } from "reactstrap";
 import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
 import { Icon } from "../../../../components/Component";
 import {
   useGetSeasons,
@@ -28,6 +29,8 @@ import {
 } from "../../../../api/leaderboard";
 import RecalculateModal from "./RecalculateModal";
 import ReviewCandidatesModal from "./ReviewCandidatesModal";
+
+dayjs.extend(relativeTime);
 
 const statusColorMap = {
   scheduled: "info",
