@@ -4,6 +4,7 @@ import { DndContext, closestCenter, useSensor, useSensors, PointerSensor } from 
 import { SortableContext, verticalListSortingStrategy, arrayMove, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Icon } from "../../../../components/Component";
+import { BANNER_STATUSES, BANNER_TYPES, getBadgeColor, getLabel } from "./bannerConstants";
 
 const SortableBannerRow = ({ item, children }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -34,7 +35,6 @@ const ReorderBanners = ({ modal, closeModal, banners = [], saveOrder }) => {
   const [items, setItems] = useState([]);
   const [hasChanges, setHasChanges] = useState(false);
 
-  // Setup sensors for better drag experience
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
@@ -46,8 +46,12 @@ const ReorderBanners = ({ modal, closeModal, banners = [], saveOrder }) => {
   useEffect(() => {
     if (banners && banners.length > 0) {
       setItems(banners);
+      setHasChanges(false);
+    } else {
+      setItems([]);
+      setHasChanges(false);
     }
-  }, [banners]);
+  }, [banners, modal]);
 
   const handleDragEnd = ({ active, over }) => {
     if (!over || active.id === over.id) {
@@ -73,7 +77,6 @@ const ReorderBanners = ({ modal, closeModal, banners = [], saveOrder }) => {
   };
 
   const handleCancel = () => {
-    // Reset to original order
     setItems(banners);
     setHasChanges(false);
     closeModal();
@@ -85,14 +88,14 @@ const ReorderBanners = ({ modal, closeModal, banners = [], saveOrder }) => {
         <ModalHeader toggle={closeModal}>Reorder Banners</ModalHeader>
         <ModalBody>
           <div className="text-center py-4">
-            <p className="text-muted">No banners available to reorder</p>
+            <p className="text-muted mb-0">No banners available to reorder</p>
           </div>
-          <ModalFooter>
-            <Button color="secondary" onClick={closeModal}>
-              Close
-            </Button>
-          </ModalFooter>
         </ModalBody>
+        <ModalFooter>
+          <Button color="secondary" onClick={closeModal}>
+            Close
+          </Button>
+        </ModalFooter>
       </Modal>
     );
   }
@@ -103,8 +106,8 @@ const ReorderBanners = ({ modal, closeModal, banners = [], saveOrder }) => {
 
       <ModalBody>
         <div className="mb-3">
-          <p className="text-muted">
-            Drag and drop the banners to reorder them. Click and hold the handle icon to drag.
+          <p className="text-muted mb-0">
+            Drag and drop banners to control their display priority (top = shown first).
           </p>
         </div>
 
@@ -112,29 +115,44 @@ const ReorderBanners = ({ modal, closeModal, banners = [], saveOrder }) => {
           <SortableContext items={items.map((i) => i._id)} strategy={verticalListSortingStrategy}>
             {items.map((item) => (
               <SortableBannerRow key={item._id} item={item}>
-                <div className="d-flex align-items-center w-100">
-                  <Icon name="menu" className="me-3 text-muted" style={{ fontSize: "20px" }} />
+                <div className="d-flex align-items-center w-100 gap-3">
+                  <Icon name="menu" className="text-muted" style={{ fontSize: "20px" }} />
 
-                  <img
-                    src={item.featuredImageUrl}
-                    alt="Banner"
-                    style={{
-                      width: "70px",
-                      height: "70px",
-                      objectFit: "cover",
-                      borderRadius: "4px",
-                    }}
-                  />
+                  {item.imageUrl ? (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      style={{
+                        width: "72px",
+                        height: "48px",
+                        objectFit: "cover",
+                        borderRadius: "6px",
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: "72px",
+                        height: "48px",
+                        borderRadius: "6px",
+                        backgroundColor: item.themeColor || "#1C3FB5",
+                      }}
+                    />
+                  )}
 
-                  <span className="ms-3 text-truncate" style={{ maxWidth: "300px" }}>
-                    {item.link || "No link provided"}
-                  </span>
+                  <div className="flex-grow-1 overflow-hidden">
+                    <div className="fw-medium text-dark text-truncate">
+                      {item.title || item.heading || "Untitled Banner"}
+                    </div>
+                    <small className="text-muted">
+                      {getLabel(BANNER_TYPES, item.type)} •{" "}
+                      {Array.isArray(item.placements) ? item.placements.join(", ") : "dashboard"}
+                    </small>
+                  </div>
 
-                  <span className="ms-auto">
-                    <Badge color={item.isActive ? "success" : "secondary"}>
-                      {item.isActive ? "Active" : "Inactive"}
-                    </Badge>
-                  </span>
+                  <Badge color={getBadgeColor(BANNER_STATUSES, item.status)}>
+                    {getLabel(BANNER_STATUSES, item.status)}
+                  </Badge>
                 </div>
               </SortableBannerRow>
             ))}
@@ -144,7 +162,7 @@ const ReorderBanners = ({ modal, closeModal, banners = [], saveOrder }) => {
         {hasChanges && (
           <div className="mt-3">
             <small className="text-warning">
-              <Icon name="info" /> You have unsaved changes
+              <Icon name="info" /> You have unsaved order changes
             </small>
           </div>
         )}

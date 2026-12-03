@@ -1,19 +1,23 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  Badge,
   Card,
   DropdownItem,
   DropdownMenu,
   DropdownToggle,
-  UncontrolledDropdown,
-  Badge,
   Modal,
   ModalBody,
-  ModalHeader,
   ModalFooter,
+  ModalHeader,
+  UncontrolledDropdown,
 } from "reactstrap";
-import { useDeleteBanners, useGetBanners, useReorderBanners, useToggleBanners } from "../../../../api/banners";
+import {
+  useDeleteBanners,
+  useGetBanners,
+  useReorderBanners,
+  useToggleBanners,
+} from "../../../../api/banners";
 import {
   Block,
   BlockBetween,
@@ -21,45 +25,72 @@ import {
   BlockHeadContent,
   BlockTitle,
   Button,
-  Col,
   DataTableBody,
   DataTableHead,
   DataTableItem,
   DataTableRow,
   Icon,
   PaginationComponent,
-  Row,
 } from "../../../../components/Component";
-import ImageContainer from "../../../../components/partials/gallery/GalleryImage";
 import Content from "../../../../layout/content/Content";
 import Head from "../../../../layout/head/Head";
-import { formatDateWithHyphen, formatDateWithTime } from "../../../../utils/Utils";
+import { formatDateWithHyphen } from "../../../../utils/Utils";
+import { usePermission } from "../../../../utils/usePermission";
 import LoadingSpinner from "../../../components/spinner";
 import Search from "../tables/Search";
-import SortToolTip from "../tables/SortTooltip";
 import AddBanner from "./add-banner";
-import { usePermission } from "../../../../utils/usePermission";
 import ReorderBanners from "./reorder-banners";
+import {
+  BANNER_AUDIENCES,
+  BANNER_PLACEMENTS,
+  BANNER_PRIORITIES,
+  BANNER_STATUSES,
+  BANNER_TYPES,
+  getBadgeColor,
+  getLabel,
+} from "./bannerConstants";
 
 const BannersPage = () => {
   const { hasPermission } = usePermission();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const itemsPerPage = searchParams.get("limit") ?? 100;
-  const currentPage = searchParams.get("page") ?? 1;
+  const itemsPerPage = Number(searchParams.get("limit") ?? 20);
+  const currentPage = Number(searchParams.get("page") ?? 1);
   const search = searchParams.get("search") ?? "";
-  const type = searchParams.get("type") ?? undefined;
+  const statusFilter = searchParams.get("status") ?? "";
+  const typeFilter = searchParams.get("type") ?? "";
+  const placementFilter = searchParams.get("placement") ?? "";
 
-  const [editedId, setEditedId] = useState(null);
+  const { isLoading, data } = useGetBanners({
+    page: currentPage,
+    limit: itemsPerPage,
+    search,
+    status: statusFilter,
+    type: typeFilter,
+    placement: placementFilter,
+  });
 
-  const { isLoading, data } = useGetBanners(currentPage, itemsPerPage);
-  const { mutate: deleteBanner } = useDeleteBanners(editedId);
-  const { mutate: toggleBanner } = useToggleBanners(editedId);
+  const { mutate: deleteBanner } = useDeleteBanners();
+  const { mutate: updateStatus } = useToggleBanners();
   const { mutate: reorderBanners } = useReorderBanners();
 
   const [selectedBanner, setSelectedBanner] = useState(null);
   const [banners, setBanners] = useState([]);
   const [reorderModal, setReorderModal] = useState(false);
+
+  const { data: reorderData } = useGetBanners({
+    page: 1,
+    limit: 100,
+    enabled: reorderModal,
+  });
+  const [deleteModal, setDeleteModal] = useState(false);
+  const [bannerToDelete, setBannerToDelete] = useState(null);
+  const [sm, updateSm] = useState(false);
+  const [onSearch, setonSearch] = useState(Boolean(search));
+  const [view, setView] = useState({
+    edit: false,
+    add: false,
+  });
 
   useEffect(() => {
     if (data?.data) {
@@ -67,32 +98,51 @@ const BannersPage = () => {
     }
   }, [data]);
 
+  useEffect(() => {
+    if (search && currentPage !== 1) {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("page", "1");
+        return next;
+      });
+    }
+  }, [search]);
+
+  const updateQueryParam = (key, value) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value) {
+        next.set(key, value);
+      } else {
+        next.delete(key);
+      }
+      next.set("page", "1");
+      return next;
+    });
+  };
+
+  const paginate = (pageNumber) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set("page", String(pageNumber));
+      return next;
+    });
+  };
+
   const saveOrder = (items) => {
     reorderBanners(
-      {
-        bannerIds: items.map((i) => i._id),
-      },
+      { bannerIds: items.map((i) => i._id) },
       {
         onSuccess: () => {
-          // Update the banners state with the new order
           setBanners(items);
           setReorderModal(false);
-        },
-        onError: (error) => {
-          // Handle error
-          console.error("Failed to reorder banners:", error);
-          // Optionally show an error toast/notification
         },
       },
     );
   };
 
-  const [deleteModal, setDeleteModal] = useState(false);
-  const [bannerToDelete, setBannerToDelete] = useState(null);
-
   const openDeleteModal = (banner) => {
     setBannerToDelete(banner);
-    setEditedId(banner._id);
     setDeleteModal(true);
   };
 
@@ -102,57 +152,22 @@ const BannersPage = () => {
   };
 
   const confirmDelete = () => {
-    deleteBanner();
+    if (bannerToDelete?._id) {
+      deleteBanner(bannerToDelete._id);
+    }
     closeDeleteModal();
   };
 
-  // console.log(data);
-  const [sm, updateSm] = useState(false);
-
-  const [view, setView] = useState({
-    edit: false,
-    add: false,
-    details: false,
-  });
-  const [onSearch, setonSearch] = useState(false);
-  const [filters, setfilters] = useState({});
-
-  // function to close the form modal
   const onFormCancel = () => {
-    setView({ edit: false, add: false, details: false });
+    setView({ edit: false, add: false });
+    setSelectedBanner(null);
   };
 
-  // function to filter data
-  const filterData = useCallback(() => {
-    return;
-  }, []);
-
-  // toggle function to view product details
-  const toggle = (type) => {
-    setView({
-      edit: type === "edit" ? true : false,
-      add: type === "add" ? true : false,
-      details: type === "details" ? true : false,
-    });
-  };
-
-  // Change Page
-  //paginate
-  const paginate = (pageNumber) => {
-    setSearchParams((searchParams) => {
-      searchParams.set("page", pageNumber);
-      return searchParams;
-    });
-  };
-
-  //scroll off when sidebar shows
-  useEffect(() => {
-    view.add ? document.body.classList.add("toggle-shown") : document.body.classList.remove("toggle-shown");
-  }, [view.add]);
+  const totalItems = data?.pagination?.total ?? banners.length;
 
   return (
     <React.Fragment>
-      <Head title="Banners"></Head>
+      <Head title="Banners" />
       <Content>
         <BlockHead size="sm">
           <BlockBetween>
@@ -162,28 +177,32 @@ const BannersPage = () => {
               </BlockTitle>
             </BlockHeadContent>
             <BlockHeadContent>
-              {hasPermission("banners.create") && (
+              {(hasPermission("banners.create") || hasPermission("banners.update")) && (
                 <div className="toggle-wrap nk-block-tools-toggle">
                   <Button
                     className={`btn-icon btn-trigger toggle-expand me-n1 ${sm ? "active" : ""}`}
                     onClick={() => updateSm(!sm)}
                   >
-                    <Icon name="menu-alt-r"></Icon>
+                    <Icon name="menu-alt-r" />
                   </Button>
                   <div className="toggle-expand-content" style={{ display: sm ? "block" : "none" }}>
                     <ul className="nk-block-tools g-3">
-                      <li className="nk-block-tools-opt">
-                        <Button color="secondary" onClick={() => setReorderModal(true)}>
-                          <Icon name="move" />
-                          <span>Reorder Banners</span>
-                        </Button>
-                      </li>
-                      <li className="nk-block-tools-opt">
-                        <Button color="primary" onClick={() => toggle("add")}>
-                          <Icon name="plus"></Icon>
-                          <span>Create Banner</span>
-                        </Button>
-                      </li>
+                      {hasPermission("banners.update") && (
+                        <li className="nk-block-tools-opt">
+                          <Button color="secondary" onClick={() => setReorderModal(true)}>
+                            <Icon name="move" />
+                            <span>Reorder Banners</span>
+                          </Button>
+                        </li>
+                      )}
+                      {hasPermission("banners.create") && (
+                        <li className="nk-block-tools-opt">
+                          <Button color="primary" onClick={() => setView({ add: true, edit: false })}>
+                            <Icon name="plus" />
+                            <span>Create Banner</span>
+                          </Button>
+                        </li>
+                      )}
                     </ul>
                   </div>
                 </div>
@@ -191,130 +210,204 @@ const BannersPage = () => {
             </BlockHeadContent>
           </BlockBetween>
         </BlockHead>
-        {/* PRODUCT TABLE HERE */}
+
         <Block>
           <Card>
             <div className="card-inner border-bottom">
-              <div className="card-title-group">
+              <div className="card-title-group flex-wrap gap-2">
                 <div className="card-title">
                   <h5 className="title">All Banners</h5>
                 </div>
-                <div className="card-tools me-n1">
-                  <ul className="btn-toolbar gx-1">
-                    <li>
-                      <Button
-                        href="#search"
-                        onClick={(ev) => {
-                          ev.preventDefault();
-                          setonSearch(true);
-                        }}
-                        className="btn-icon search-toggle toggle-search"
-                      >
-                        <Icon name="search"></Icon>
-                      </Button>
-                    </li>
-                    <li className="btn-toolbar-sep"></li>
+                <div className="card-tools d-flex flex-wrap align-items-center gap-2">
+                  <select
+                    className="form-select form-select-sm"
+                    style={{ width: "auto" }}
+                    value={statusFilter}
+                    onChange={(e) => updateQueryParam("status", e.target.value)}
+                  >
+                    <option value="">All Statuses</option>
+                    {BANNER_STATUSES.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
 
-                    <li>
-                      <UncontrolledDropdown>
-                        <DropdownToggle tag="a" className="btn btn-trigger btn-icon dropdown-toggle">
-                          <Icon name="setting"></Icon>
-                        </DropdownToggle>
-                        <DropdownMenu end className="dropdown-menu-xs">
-                          <SortToolTip />
-                        </DropdownMenu>
-                      </UncontrolledDropdown>
-                    </li>
-                  </ul>
+                  <select
+                    className="form-select form-select-sm"
+                    style={{ width: "auto" }}
+                    value={typeFilter}
+                    onChange={(e) => updateQueryParam("type", e.target.value)}
+                  >
+                    <option value="">All Types</option>
+                    {BANNER_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    className="form-select form-select-sm"
+                    style={{ width: "auto" }}
+                    value={placementFilter}
+                    onChange={(e) => updateQueryParam("placement", e.target.value)}
+                  >
+                    <option value="">All Placements</option>
+                    {BANNER_PLACEMENTS.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <Button
+                    href="#search"
+                    onClick={(ev) => {
+                      ev.preventDefault();
+                      setonSearch(true);
+                    }}
+                    className="btn-icon search-toggle toggle-search"
+                  >
+                    <Icon name="search" />
+                  </Button>
                 </div>
-                {/* Search component */}
-                <Search onSearch={onSearch} setonSearch={setonSearch} placeholder="hotel name" />
+
+                <Search
+                  onSearch={onSearch}
+                  setonSearch={setonSearch}
+                  placeholder="title or heading"
+                />
               </div>
             </div>
+
             <div className="card-inner-group">
               <div className="card-inner p-0">
                 {isLoading ? (
                   <LoadingSpinner />
-                ) : data?.data?.length > 0 ? (
+                ) : banners.length > 0 ? (
                   <>
                     <DataTableBody className="is-compact">
                       <DataTableHead className="tb-tnx-head bg-white fw-bold text-secondary">
-                        <DataTableRow size="sm">
-                          <span className="tb-tnx-head bg-white text-secondary">Creator</span>
-                        </DataTableRow>
-
                         <DataTableRow>
-                          <span className="tb-tnx-head bg-white text-secondary">Featured Image</span>
+                          <span className="tb-tnx-head bg-white text-secondary">Banner</span>
                         </DataTableRow>
                         <DataTableRow size="md">
-                          <span className="tb-tnx-head bg-white text-secondary">Link</span>
+                          <span className="tb-tnx-head bg-white text-secondary">Placements</span>
                         </DataTableRow>
-                        <DataTableRow size="sm">
-                          <span className="tb-tnx-head bg-white text-secondary">Date Created</span>
+                        <DataTableRow size="lg">
+                          <span className="tb-tnx-head bg-white text-secondary">Schedule & Target</span>
+                        </DataTableRow>
+                        <DataTableRow size="md">
+                          <span className="tb-tnx-head bg-white text-secondary">Performance</span>
                         </DataTableRow>
                         <DataTableRow>
                           <span className="tb-tnx-head bg-white text-secondary">Status</span>
                         </DataTableRow>
-
                         <DataTableRow className="nk-tb-col-tools">
-                          <ul className="nk-tb-actions gx-1 my-n1">
-                            <li className="me-n1">
-                              <UncontrolledDropdown>
-                                <DropdownToggle
-                                  tag="a"
-                                  href="#toggle"
-                                  onClick={(ev) => ev.preventDefault()}
-                                  className="dropdown-toggle btn btn-icon btn-trigger disabled"
-                                >
-                                  <Icon name="more-h"></Icon>
-                                </DropdownToggle>
-                              </UncontrolledDropdown>
-                            </li>
-                          </ul>
+                          <span className="tb-tnx-head bg-white text-secondary">Actions</span>
                         </DataTableRow>
                       </DataTableHead>
-                      {banners?.map((item) => {
+
+                      {banners.map((item) => {
+                        const impressions = item?.analytics?.impressions ?? 0;
+                        const uniqueViews = item?.analytics?.uniqueViews ?? 0;
+                        const clicks = item?.analytics?.clicks ?? 0;
+                        const ctr = item?.analytics?.ctr ?? 0;
+
                         return (
-                          <DataTableItem key={item?._id} className="text-secondary">
-                            <DataTableRow size="sm">
-                              <span className="title">
-                                {item?.creator?.firstName} {item?.creator?.lastName}
-                              </span>
-                            </DataTableRow>
-
+                          <DataTableItem key={item._id} className="text-secondary">
                             <DataTableRow>
-                              <ImageContainer img={item?.featuredImageUrl} sm />
-                            </DataTableRow>
-                            <DataTableRow size="md">
-                              <a href={item?.link} target="_blank" rel="noopener noreferrer">
-                                {item?.link}
-                              </a>
-                            </DataTableRow>
-
-                            <DataTableRow size="sm">
-                              <span className="text-capitalize"> {formatDateWithHyphen(item?.createdAt)}</span>
-                            </DataTableRow>
-
-                            <DataTableRow>
-                              <div className="custom-control-sm custom-switch">
-                                <input
-                                  disabled={!hasPermission("banners.update")}
-                                  type="checkbox"
-                                  className="custom-control-input"
-                                  name={item?._id}
-                                  checked={item?.isActive}
-                                  onClick={() => {
-                                    setEditedId(item?._id);
-                                    toggleBanner({ isActive: !item.isActive });
-                                  }}
-                                  id={item?._id}
-                                />
-                                <label className="custom-control-label" htmlFor={item?._id}>
-                                  <span className={`ccap fw-medium ${item?.isActive ? "text-success" : "text-muted"}`}>
-                                    {item.isActive ? "active" : "inactive"}
-                                  </span>
-                                </label>
+                              <div className="d-flex align-items-center gap-3">
+                                {item.imageUrl ? (
+                                  <img
+                                    src={item.imageUrl}
+                                    alt={item.title}
+                                    style={{
+                                      width: "72px",
+                                      height: "44px",
+                                      objectFit: "cover",
+                                      borderRadius: "6px",
+                                    }}
+                                  />
+                                ) : (
+                                  <div
+                                    style={{
+                                      width: "72px",
+                                      height: "44px",
+                                      borderRadius: "6px",
+                                      backgroundColor: item.themeColor || "#1C3FB5",
+                                    }}
+                                  />
+                                )}
+                                <div>
+                                  <div className="fw-semibold text-dark">
+                                    {item.title || "Untitled Banner"}
+                                  </div>
+                                  {item.heading && (
+                                    <div className="small text-muted text-truncate" style={{ maxWidth: "240px" }}>
+                                      {item.heading}
+                                    </div>
+                                  )}
+                                  <div className="d-flex flex-wrap gap-1 mt-1">
+                                    <Badge color={getBadgeColor(BANNER_TYPES, item.type)} pill>
+                                      {getLabel(BANNER_TYPES, item.type)}
+                                    </Badge>
+                                    <Badge color={getBadgeColor(BANNER_PRIORITIES, item.priority)} pill>
+                                      {getLabel(BANNER_PRIORITIES, item.priority)}
+                                    </Badge>
+                                    <Badge color="light" className="text-dark" pill>
+                                      {item.displayMode === "text_overlay" ? "Text Overlay" : "Image Only"}
+                                    </Badge>
+                                  </div>
+                                </div>
                               </div>
+                            </DataTableRow>
+
+                            <DataTableRow size="md">
+                              <div className="d-flex flex-wrap gap-1" style={{ maxWidth: "200px" }}>
+                                {(item.placements || []).map((place) => (
+                                  <Badge key={place} color="light" className="text-dark">
+                                    {getLabel(BANNER_PLACEMENTS, place, place)}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </DataTableRow>
+
+                            <DataTableRow size="lg">
+                              <div className="small">
+                                <div>
+                                  {item.startDate || item.endDate ? (
+                                    <>
+                                      {item.startDate ? formatDateWithHyphen(item.startDate) : "Now"} →{" "}
+                                      {item.endDate ? formatDateWithHyphen(item.endDate) : "No end"}
+                                    </>
+                                  ) : (
+                                    "Always active"
+                                  )}
+                                </div>
+                                <div className="text-muted">
+                                  {getLabel(BANNER_AUDIENCES, item.targeting?.audience, "All Users")} •{" "}
+                                  {item.frequency?.replace(/_/g, " ")}
+                                </div>
+                              </div>
+                            </DataTableRow>
+
+                            <DataTableRow size="md">
+                              <div className="small">
+                                <div>
+                                  <strong>{impressions.toLocaleString()}</strong> views ({uniqueViews.toLocaleString()} unique)
+                                </div>
+                                <div className="text-muted">
+                                  <strong>{clicks.toLocaleString()}</strong> clicks • CTR {ctr}%
+                                </div>
+                              </div>
+                            </DataTableRow>
+
+                            <DataTableRow>
+                              <Badge color={getBadgeColor(BANNER_STATUSES, item.status)}>
+                                {getLabel(BANNER_STATUSES, item.status)}
+                              </Badge>
                             </DataTableRow>
 
                             <DataTableRow className="nk-tb-col-tools">
@@ -327,29 +420,69 @@ const BannersPage = () => {
                                       onClick={(ev) => ev.preventDefault()}
                                       className="dropdown-toggle btn btn-icon btn-trigger"
                                     >
-                                      <Icon name="more-h"></Icon>
+                                      <Icon name="more-h" />
                                     </DropdownToggle>
                                     <DropdownMenu end>
                                       <ul className="link-list-opt no-bdr">
-                                        <li>
-                                          <DropdownItem
-                                            href="#edit"
-                                            onClick={(e) => {
-                                              e.preventDefault();
-
-                                              setSelectedBanner(item);
-
-                                              setView({
-                                                add: false,
-                                                edit: true,
-                                                details: false,
-                                              });
-                                            }}
-                                          >
-                                            <Icon name="edit"></Icon>
-                                            <span>Edit</span>
-                                          </DropdownItem>
-                                        </li>
+                                        {hasPermission("banners.update") && (
+                                          <>
+                                            <li>
+                                              <DropdownItem
+                                                href="#edit"
+                                                onClick={(e) => {
+                                                  e.preventDefault();
+                                                  setSelectedBanner(item);
+                                                  setView({ add: false, edit: true });
+                                                }}
+                                              >
+                                                <Icon name="edit" />
+                                                <span>Edit</span>
+                                              </DropdownItem>
+                                            </li>
+                                            {item.status !== "published" && (
+                                              <li>
+                                                <DropdownItem
+                                                  href="#publish"
+                                                  onClick={(e) => {
+                                                    e.preventDefault();
+                                                    updateStatus({ bannerId: item._id, status: "published" });
+                                                  }}
+                                                >
+                                                  <Icon name="check-circle" className="text-success" />
+                                                  <span>Publish</span>
+                                                </DropdownItem>
+                                              </li>
+                                            )}
+                                            {item.status !== "draft" && (
+                                              <li>
+                                                <DropdownItem
+                                                  href="#draft"
+                                                  onClick={(e) => {
+                                                    e.preventDefault();
+                                                    updateStatus({ bannerId: item._id, status: "draft" });
+                                                  }}
+                                                >
+                                                  <Icon name="file-text" />
+                                                  <span>Move to Draft</span>
+                                                </DropdownItem>
+                                              </li>
+                                            )}
+                                            {item.status !== "archived" && (
+                                              <li>
+                                                <DropdownItem
+                                                  href="#archive"
+                                                  onClick={(e) => {
+                                                    e.preventDefault();
+                                                    updateStatus({ bannerId: item._id, status: "archived" });
+                                                  }}
+                                                >
+                                                  <Icon name="archive" className="text-warning" />
+                                                  <span>Archive</span>
+                                                </DropdownItem>
+                                              </li>
+                                            )}
+                                          </>
+                                        )}
                                         {hasPermission("banners.delete") && (
                                           <li>
                                             <DropdownItem
@@ -377,19 +510,17 @@ const BannersPage = () => {
                     </DataTableBody>
 
                     <div className="card-inner">
-                      {data?.data?.length > 0 && (
-                        <PaginationComponent
-                          itemPerPage={itemsPerPage}
-                          totalItems={data?.data?.length}
-                          paginate={paginate}
-                          currentPage={Number(currentPage)}
-                        />
-                      )}
+                      <PaginationComponent
+                        itemPerPage={itemsPerPage}
+                        totalItems={totalItems}
+                        paginate={paginate}
+                        currentPage={currentPage}
+                      />
                     </div>
                   </>
                 ) : (
-                  <div className="text-center" style={{ paddingBlock: "1rem" }}>
-                    <span className="text-silent">No record found</span>
+                  <div className="text-center" style={{ paddingBlock: "2rem" }}>
+                    <span className="text-silent">No banners found</span>
                   </div>
                 )}
               </div>
@@ -398,42 +529,38 @@ const BannersPage = () => {
         </Block>
 
         <AddBanner modal={view.edit} closeModal={onFormCancel} banner={selectedBanner} isEdit />
-
         <AddBanner modal={view.add} closeModal={onFormCancel} />
 
         <ReorderBanners
           modal={reorderModal}
           closeModal={() => setReorderModal(false)}
-          banners={banners}
+          banners={reorderData?.data || banners}
           saveOrder={saveOrder}
         />
 
         <Modal isOpen={deleteModal} toggle={closeDeleteModal} centered>
           <ModalHeader toggle={closeDeleteModal}>Delete Banner</ModalHeader>
-
           <ModalBody>
-            <div className="text-center mb-3">
-              <img
-                src={bannerToDelete?.featuredImageUrl}
-                alt="Banner"
-                style={{
-                  maxWidth: "100%",
-                  maxHeight: 100,
-                  borderRadius: 8,
-                }}
-              />
-            </div>
-
-            <p className="text-center fs-16px">Are you sure you want to delete this banner?</p>
-
-            {bannerToDelete?.link && <small className="text-muted d-block mt-2">{bannerToDelete.link}</small>}
+            {bannerToDelete?.imageUrl && (
+              <div className="text-center mb-3">
+                <img
+                  src={bannerToDelete.imageUrl}
+                  alt={bannerToDelete.title}
+                  style={{ maxWidth: "100%", maxHeight: 110, borderRadius: 8 }}
+                />
+              </div>
+            )}
+            <p className="text-center fs-16px mb-1">
+              Are you sure you want to delete <strong>{bannerToDelete?.title}</strong>?
+            </p>
+            <p className="text-center text-muted small mb-0">
+              This will also remove its interaction history.
+            </p>
           </ModalBody>
-
           <ModalFooter>
             <Button color="light" onClick={closeDeleteModal}>
               Cancel
             </Button>
-
             <Button color="danger" onClick={confirmDelete}>
               Delete
             </Button>
