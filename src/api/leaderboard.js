@@ -41,6 +41,7 @@ export const useUpdateLeaderboardConfig = () => {
     {
       onSuccess: () => {
         queryClient.invalidateQueries(["LeaderboardConfig"]);
+        queryClient.invalidateQueries(["LeaderboardSeasons"]);
         queryClient.invalidateQueries(["LeaderboardAuditLogs"]);
       },
     }
@@ -294,7 +295,7 @@ export const useGetLeaderboardAuditLogs = (params = {}) => {
 
 // ─── Phase 3: Review, Candidate Evaluation & Idempotent Disbursement ─────────
 
-export const useGetSeasonCandidates = (seasonId) => {
+export const useGetSeasonCandidates = (seasonId, enabled = true) => {
   return useQuery(
     ["LeaderboardSeasonCandidates", seasonId],
     async () => {
@@ -305,7 +306,7 @@ export const useGetSeasonCandidates = (seasonId) => {
       return res?.data?.data;
     },
     {
-      enabled: Boolean(seasonId),
+      enabled: Boolean(seasonId) && Boolean(enabled),
       retry: 1,
       refetchOnWindowFocus: false,
     }

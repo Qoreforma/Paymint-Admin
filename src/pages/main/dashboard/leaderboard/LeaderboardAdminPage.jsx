@@ -276,6 +276,26 @@ const LeaderboardAdminPage = () => {
                 </Card>
               ) : (
                 <div>
+                  {activeSeason.status !== "active" && activeSeason.status !== "scheduled" && (
+                    <Alert color="info" className="d-flex align-items-center justify-content-between gap-2 mb-3 fs-12px">
+                      <div>
+                        <Icon name="info" className="me-1" />
+                        You are viewing a <strong>{activeSeason.status?.replace(/_/g, " ")}</strong> season
+                        (<code>{activeSeason.seasonId}</code>). To enable <strong>Auto-Start Next Monthly Season</strong>{" "}
+                        for future months, update it under the <strong>Default Template</strong> tab.
+                      </div>
+                      <Button
+                        color="primary"
+                        size="sm"
+                        outline
+                        className="text-nowrap"
+                        onClick={() => setActiveTab("template")}
+                      >
+                        Go to Default Template
+                      </Button>
+                    </Alert>
+                  )}
+
                   {/* Season Selector Bar (if multiple seasons exist) */}
                   {seasons.length > 1 && (
                     <Card className="card-bordered mb-3">

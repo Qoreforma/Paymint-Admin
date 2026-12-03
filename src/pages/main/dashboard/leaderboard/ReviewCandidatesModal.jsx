@@ -24,6 +24,7 @@ import classnames from "classnames";
 import dayjs from "dayjs";
 import { Icon } from "../../../../components/Component";
 import {
+  useGetSeasons,
   useGetSeasonCandidates,
   useToggleDisqualification,
   useMarkSeasonReviewed,
@@ -37,12 +38,15 @@ const formatNaira = (amt) => {
 
 const ReviewCandidatesModal = ({ isOpen, toggle, season }) => {
   const seasonId = season?.seasonId;
+  const { data: seasons = [] } = useGetSeasons();
+  const liveSeason = seasons.find((s) => s.seasonId === seasonId) || season;
+
   const {
     data: snapshot,
     isLoading,
     error,
     refetch,
-  } = useGetSeasonCandidates(seasonId);
+  } = useGetSeasonCandidates(seasonId, isOpen);
 
   const { mutate: toggleDisqualify, isLoading: isDisqualifying } =
     useToggleDisqualification(seasonId);
@@ -131,11 +135,13 @@ const ReviewCandidatesModal = ({ isOpen, toggle, season }) => {
     );
   };
 
+  const effectiveStatus = snapshot?.status || liveSeason?.status;
+  const effectivePayoutStatus = snapshot?.payoutStatus || liveSeason?.payoutStatus;
   const canDisqualify =
-    season?.status === "closed_pending_review" || season?.status === "reviewed";
-  const canMarkReviewed = season?.status === "closed_pending_review";
-  const canDisburse = season?.status === "reviewed";
-  const isCompleted = season?.status === "completed";
+    effectiveStatus === "closed_pending_review" || effectiveStatus === "reviewed";
+  const canMarkReviewed = effectiveStatus === "closed_pending_review";
+  const canDisburse = effectiveStatus === "reviewed" && effectivePayoutStatus !== "completed";
+  const isCompleted = effectiveStatus === "completed" || effectivePayoutStatus === "completed";
 
   return (
     <>
@@ -163,7 +169,10 @@ const ReviewCandidatesModal = ({ isOpen, toggle, season }) => {
           ) : error ? (
             <Alert color="danger" className="d-flex align-items-center gap-2">
               <Icon name="alert-circle" className="fs-18px" />
-              <div>Failed to evaluate season candidates: {error?.message || "Unknown error"}</div>
+              <div>
+                Failed to evaluate season candidates:{" "}
+                {error?.response?.data?.message || error?.message || "Unknown error"}
+              </div>
             </Alert>
           ) : !snapshot ? (
             <div className="text-center py-5 text-muted">No candidate data available.</div>
@@ -211,19 +220,19 @@ const ReviewCandidatesModal = ({ isOpen, toggle, season }) => {
                       <div className="mt-1">
                         <Badge
                           color={
-                            season?.status === "completed"
+                            effectiveStatus === "completed"
                               ? "success"
-                              : season?.status === "reviewed"
+                              : effectiveStatus === "reviewed"
                               ? "primary"
                               : "warning"
                           }
                           className="fs-12px text-capitalize"
                         >
-                          {season?.status?.replace(/_/g, " ")}
+                          {effectiveStatus?.replace(/_/g, " ")}
                         </Badge>
                       </div>
                       <div className="fs-11px text-muted mt-1">
-                        Payout: <strong>{season?.payoutStatus || "pending"}</strong>
+                        Payout: <strong>{effectivePayoutStatus || "pending"}</strong>
                       </div>
                     </CardBody>
                   </Card>
@@ -289,13 +298,13 @@ const ReviewCandidatesModal = ({ isOpen, toggle, season }) => {
                     <div className="fs-12px">
                       Disbursed on{" "}
                       <strong>
-                        {season?.disbursedAt
-                          ? dayjs(season.disbursedAt).format("MMM D, YYYY h:mm A")
+                        {liveSeason?.disbursedAt
+                          ? dayjs(liveSeason.disbursedAt).format("MMM D, YYYY h:mm A")
                           : "N/A"}
                       </strong>{" "}
-                      by <strong>{season?.disbursedByAdminEmail || "Admin"}</strong>. Total paid:{" "}
-                      <strong>{formatNaira(season?.disbursementSummary?.totalCashDisbursed)}</strong> across{" "}
-                      <strong>{season?.disbursementSummary?.totalWinnersPaid}</strong> winners.
+                      by <strong>{liveSeason?.disbursedByAdminEmail || "Admin"}</strong>. Total paid:{" "}
+                      <strong>{formatNaira(liveSeason?.disbursementSummary?.totalCashDisbursed)}</strong> across{" "}
+                      <strong>{liveSeason?.disbursementSummary?.totalWinnersPaid}</strong> winners.
                     </div>
                   </div>
                 </Alert>
@@ -340,7 +349,7 @@ const ReviewCandidatesModal = ({ isOpen, toggle, season }) => {
                     style={{ cursor: "pointer" }}
                   >
                     <Icon name="user-cross" className="me-1" />
-                    Disqualified ({season?.disqualifiedUsers?.length || 0})
+                    Disqualified ({liveSeason?.disqualifiedUsers?.length || 0})
                   </NavLink>
                 </NavItem>
               </Nav>
@@ -695,7 +704,7 @@ const ReviewCandidatesModal = ({ isOpen, toggle, season }) => {
               {/* TAB 4: DISQUALIFIED USERS */}
               {activeTab === "disqualified" && (
                 <div>
-                  {(season?.disqualifiedUsers || []).length === 0 ? (
+                  {(liveSeason?.disqualifiedUsers || []).length === 0 ? (
                     <div className="text-center py-4 text-muted border rounded">
                       No participants have been disqualified in this season.
                     </div>
@@ -712,7 +721,7 @@ const ReviewCandidatesModal = ({ isOpen, toggle, season }) => {
                           </tr>
                         </thead>
                         <tbody>
-                          {(season?.disqualifiedUsers || []).map((dq, idx) => (
+                          {(liveSeason?.disqualifiedUsers || []).map((dq, idx) => (
                             <tr key={idx}>
                               <td>
                                 <code>{dq.userId}</code>

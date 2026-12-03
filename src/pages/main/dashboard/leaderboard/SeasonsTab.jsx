@@ -101,12 +101,14 @@ const SeasonsTab = ({ onSelectSeasonForConfig }) => {
 
   const handleOpenCreate = () => {
     const now = new Date();
-    const firstDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const lastDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59));
+    const utcYear = now.getUTCFullYear();
+    const utcMonth = now.getUTCMonth();
+    const firstDay = new Date(Date.UTC(utcYear, utcMonth, 1));
+    const lastDay = new Date(Date.UTC(utcYear, utcMonth + 1, 0, 23, 59, 59));
 
     setCreateForm({
-      title: `${now.toLocaleString("en-US", { month: "long" })} ${now.getFullYear()} Season`,
-      seasonId: `season-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
+      title: `${now.toLocaleString("en-US", { month: "long", timeZone: "UTC" })} ${utcYear} Season`,
+      seasonId: `season-${utcYear}-${String(utcMonth + 1).padStart(2, "0")}`,
       startDate: firstDay.toISOString().slice(0, 10),
       endDate: lastDay.toISOString().slice(0, 10),
     });
