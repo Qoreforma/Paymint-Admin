@@ -14,6 +14,8 @@ import ReassignModal from "./ReassignModal";
 import ResolveModal from "./ResolveModal";
 import CloseModal from "./CloseModal";
 import useSupportSocket from "../../../../hooks/useSupportSocket";
+import { generateSignature, useUploadImages } from "../../../../api/uploadimage";
+import toast from "react-hot-toast";
 import dayjs from "dayjs";
 import isToday from "dayjs/plugin/isToday";
 import isYesterday from "dayjs/plugin/isYesterday";
@@ -134,7 +136,15 @@ const LiveChatDesk = ({ preselectedTicketId, onSelectTicket }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTicketId, setSelectedTicketId] = useState(preselectedTicketId || null);
   const [inputMessage, setInputMessage] = useState("");
+  const [selectedImageUrl, setSelectedImageUrl] = useState("");
   const [mobileAsideVisible, setMobileAsideVisible] = useState(!preselectedTicketId);
+  const fileInputRef = useRef(null);
+
+  const { isLoading: isUploadingImage, mutate: uploadImage } = useUploadImages((data) => {
+    if (data?.url) {
+      setSelectedImageUrl(data.url);
+    }
+  });
 
   // Unread count per ticket (tracked locally via socket events)
   const [unreadCounts, setUnreadCounts] = useState({});
@@ -146,7 +156,10 @@ const LiveChatDesk = ({ preselectedTicketId, onSelectTicket }) => {
 
   const messagesEndRef = useRef(null);
   const selectedTicketIdRef = useRef(selectedTicketId);
-  useEffect(() => { selectedTicketIdRef.current = selectedTicketId; }, [selectedTicketId]);
+  useEffect(() => {
+    selectedTicketIdRef.current = selectedTicketId;
+    setSelectedImageUrl("");
+  }, [selectedTicketId]);
 
   // ── Socket ──────────────────────────────────────────────────────────────
   const { getSocket, connected } = useSupportSocket(true);
@@ -258,13 +271,64 @@ const LiveChatDesk = ({ preselectedTicketId, onSelectTicket }) => {
   }, [messages]);
 
   // ── Handlers ──────────────────────────────────────────────────────────────
+  const handleImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowed = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      toast.error("Only JPG, PNG, or WEBP images are supported");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image must be 5MB or smaller");
+      e.target.value = "";
+      return;
+    }
+
+    try {
+      const sig = await generateSignature();
+      if (!sig?.token || !sig?.signature) {
+        toast.error("Failed to initialize image upload");
+        return;
+      }
+      const fd = new FormData();
+      fd.append("publicKey", import.meta.env.VITE_APP_IMAGEKIT_PUBLIC_KEY);
+      fd.append("file", file);
+      fd.append("fileName", file.name);
+      fd.append("useUniqueFileName", "true");
+      fd.append("expire", sig.expire);
+      fd.append("token", sig.token);
+      fd.append("signature", sig.signature);
+      uploadImage(fd, {
+        onError: () => toast.error("Failed to upload image"),
+      });
+    } catch {
+      toast.error("Failed to upload image");
+    } finally {
+      e.target.value = "";
+    }
+  };
+
   const handleSendMessage = (e) => {
     e?.preventDefault();
-    if (!inputMessage.trim() || !selectedTicketId || isSending) return;
+    const text = inputMessage.trim();
+    if ((!text && !selectedImageUrl) || !selectedTicketId || isSending || isUploadingImage) return;
 
     sendMessage(
-      { ticketId: selectedTicketId, text: inputMessage.trim() },
-      { onSuccess: () => setInputMessage("") }
+      {
+        ticketId: selectedTicketId,
+        text: text || "[Image]",
+        type: selectedImageUrl ? "image" : "text",
+        ...(selectedImageUrl ? { mediaUrl: selectedImageUrl } : {}),
+      },
+      {
+        onSuccess: () => {
+          setInputMessage("");
+          setSelectedImageUrl("");
+        },
+      }
     );
   };
 
@@ -345,7 +409,30 @@ const LiveChatDesk = ({ preselectedTicketId, onSelectTicket }) => {
                   : "bubble-user"
               }
             >
-              {msg.text}
+              {msg.mediaUrl && (
+                <a
+                  href={msg.mediaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: "block",
+                    marginBottom: msg.text && msg.text !== "[Image]" ? "6px" : 0,
+                  }}
+                >
+                  <img
+                    src={msg.mediaUrl}
+                    alt="Attachment"
+                    style={{
+                      maxWidth: "240px",
+                      maxHeight: "220px",
+                      borderRadius: "8px",
+                      objectFit: "cover",
+                      display: "block",
+                    }}
+                  />
+                </a>
+              )}
+              {msg.text && !(msg.mediaUrl && msg.text === "[Image]") && msg.text}
             </div>
             <div className="bubble-meta">
               {msg.createdAt ? formatMsgTime(msg.createdAt) : ""}
@@ -716,8 +803,44 @@ const LiveChatDesk = ({ preselectedTicketId, onSelectTicket }) => {
                 </div>
               </div>
 
+              {selectedImageUrl && (
+                <div className="d-flex align-items-center gap-2 mb-2 p-2 border rounded bg-light">
+                  <img
+                    src={selectedImageUrl}
+                    alt="Preview"
+                    style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 6 }}
+                  />
+                  <span className="small text-muted flex-grow-1">Image ready to send</span>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-link text-danger p-0"
+                    onClick={() => setSelectedImageUrl("")}
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+
               {/* Input Form */}
               <form onSubmit={handleSendMessage} className="support-chat-input-form">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/jpg,image/webp"
+                  style={{ display: "none" }}
+                  onChange={handleImageChange}
+                />
+                <Button
+                  color="light"
+                  type="button"
+                  outline
+                  disabled={selectedTicket.status === "closed" || isUploadingImage}
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Attach image"
+                  style={{ height: "fit-content" }}
+                >
+                  {isUploadingImage ? <Spinner size="sm" /> : <Icon name="img" />}
+                </Button>
                 <div className="support-input-wrap">
                   <Input
                     type="textarea"
@@ -733,7 +856,12 @@ const LiveChatDesk = ({ preselectedTicketId, onSelectTicket }) => {
                 <Button
                   color="primary"
                   type="submit"
-                  disabled={!inputMessage.trim() || isSending || selectedTicket.status === "closed"}
+                  disabled={
+                    (!inputMessage.trim() && !selectedImageUrl) ||
+                    isSending ||
+                    isUploadingImage ||
+                    selectedTicket.status === "closed"
+                  }
                   className="support-send-btn"
                 >
                   {isSending ? (
