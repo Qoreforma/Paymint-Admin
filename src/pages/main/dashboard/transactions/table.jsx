@@ -38,6 +38,10 @@ import { ServicesStatsCard } from "./stats-card";
 import { WalletAmountStatsCard } from "../giftcards/stats-card";
 import UpdateStatusModal from "./modals/update-status";
 import ReverseModal from "./modals/reverse-transaction";
+import {
+  TransactionFallbackBadges,
+  TransactionFallbackDetails,
+} from "./components/TransactionFallbackInsights";
 
 export const TransactionTable = ({ purpose, userId, showStats }) => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -415,12 +419,15 @@ export const TransactionTable = ({ purpose, userId, showStats }) => {
                           </DataTableRow>
                           <DataTableRow>
                             <span className={`dot bg-${statusColor(item.status)} d-sm-none`}></span>
-                            <Badge
-                              className="badge-sm badge-dot has-bg d-none d-sm-inline-flex"
-                              color={statusColor(item.status)}
-                            >
-                              <span className="ccap">{item.status}</span>
-                            </Badge>
+                            <div className="d-none d-sm-inline-flex align-items-center flex-wrap gap-1">
+                              <Badge
+                                className="badge-sm badge-dot has-bg"
+                                color={statusColor(item.status)}
+                              >
+                                <span className="ccap">{item.status}</span>
+                              </Badge>
+                              <TransactionFallbackBadges meta={item?.meta} status={item?.status} />
+                            </div>
                           </DataTableRow>
                           <DataTableRow className="nk-tb-col-tools">
                             <ul className="nk-tb-actions gx-1 my-n1">
@@ -605,10 +612,11 @@ export const TransactionTable = ({ purpose, userId, showStats }) => {
               </Col>
               <Col lg={4}>
                 <span className="sub-text">Status</span>
-                <span className="caption-text">
+                <span className="caption-text d-inline-flex align-items-center flex-wrap gap-1">
                   <Badge className="badge-sm badge-dot has-bg d-inline-flex" color={statusColor(formData.status)}>
                     <span className="ccap">{formData.status}</span>
                   </Badge>
+                  <TransactionFallbackBadges meta={formData?.meta} status={formData?.status} />
                 </span>
               </Col>
 
@@ -708,6 +716,13 @@ export const TransactionTable = ({ purpose, userId, showStats }) => {
               <Col lg={6}>
                 <span className="sub-text">Email</span>
                 <span className="caption-text">{formData.email}</span>
+              </Col>
+              <Col lg={12}>
+                <TransactionFallbackDetails
+                  meta={formData?.meta}
+                  status={formData?.status}
+                  reference={formData?.reference}
+                />
               </Col>
               <Col lg={12}>
                 <CodeBlock title={"Transaction Meta"} language={"JSON"}>
