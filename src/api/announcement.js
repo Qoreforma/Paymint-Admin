@@ -303,3 +303,172 @@ export const useDeleteNotificationGroup = (name) => {
     }
   );
 };
+
+/****************** AUTOMATED ANNOUNCEMENT SCHEDULES ***********************************/
+
+const getScheduleError = (err, fallback = "Something went wrong") =>
+  err?.response?.data?.message || err?.message || fallback;
+
+export const useGetAnnouncementSchedules = ({
+  page = 1,
+  limit = 20,
+  search = "",
+  isActive = "",
+  frequency = "",
+} = {}) => {
+  return useQuery(
+    ["AnnouncementSchedules", page, limit, search, isActive, frequency],
+    async () => {
+      const params = new URLSearchParams();
+      params.set("page", String(page));
+      params.set("limit", String(limit));
+      if (search) params.set("search", search);
+      if (isActive !== "") params.set("isActive", String(isActive));
+      if (frequency) params.set("frequency", frequency);
+
+      const res = await instance
+        .get(`${BACKEND_URLS.annoucement}/schedules?${params.toString()}`)
+        .then((r) => r?.data)
+        .catch((err) => {
+          throw err?.response?.data || err;
+        });
+      return res;
+    },
+    {
+      retry: 1,
+      refetchOnWindowFocus: false,
+      retryDelay: 3000,
+    }
+  );
+};
+
+export const useCreateAnnouncementSchedule = () => {
+  const queryClient = useQueryClient();
+  return useMutation(
+    (data) =>
+      toast.promise(
+        instance
+          .post(`${BACKEND_URLS.annoucement}/schedules`, data)
+          .then((res) => res.data)
+          .catch((err) => {
+            throw new Error(getScheduleError(err, "Failed to create schedule"));
+          }),
+        {
+          success: (data) => data?.message || "Schedule created",
+          loading: "Creating schedule...",
+          error: (error) => error?.message || "Failed to create schedule",
+        },
+        { style: { minWidth: "200px" } }
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["AnnouncementSchedules"]);
+      },
+    }
+  );
+};
+
+export const useUpdateAnnouncementSchedule = (id) => {
+  const queryClient = useQueryClient();
+  return useMutation(
+    (data) =>
+      toast.promise(
+        instance
+          .put(`${BACKEND_URLS.annoucement}/schedules/${id}`, data)
+          .then((res) => res.data)
+          .catch((err) => {
+            throw new Error(getScheduleError(err, "Failed to update schedule"));
+          }),
+        {
+          success: (data) => data?.message || "Schedule updated",
+          loading: "Updating schedule...",
+          error: (error) => error?.message || "Failed to update schedule",
+        },
+        { style: { minWidth: "200px" } }
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["AnnouncementSchedules"]);
+      },
+    }
+  );
+};
+
+export const useToggleAnnouncementSchedule = () => {
+  const queryClient = useQueryClient();
+  return useMutation(
+    ({ id, isActive }) =>
+      toast.promise(
+        instance
+          .put(`${BACKEND_URLS.annoucement}/schedules/${id}/toggle`, { isActive })
+          .then((res) => res.data)
+          .catch((err) => {
+            throw new Error(getScheduleError(err, "Failed to toggle schedule"));
+          }),
+        {
+          success: (data) => data?.message || "Schedule updated",
+          loading: "Updating schedule...",
+          error: (error) => error?.message || "Failed to toggle schedule",
+        },
+        { style: { minWidth: "200px" } }
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["AnnouncementSchedules"]);
+      },
+    }
+  );
+};
+
+export const useTriggerAnnouncementSchedule = () => {
+  const queryClient = useQueryClient();
+  return useMutation(
+    (id) =>
+      toast.promise(
+        instance
+          .post(`${BACKEND_URLS.annoucement}/schedules/${id}/trigger`)
+          .then((res) => res.data)
+          .catch((err) => {
+            throw new Error(getScheduleError(err, "Failed to trigger schedule"));
+          }),
+        {
+          success: (data) => data?.message || "Announcement dispatched",
+          loading: "Dispatching next message...",
+          error: (error) => error?.message || "Failed to dispatch",
+        },
+        { style: { minWidth: "200px" } }
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["AnnouncementSchedules"]);
+        queryClient.invalidateQueries(["AllAnnouncement"]);
+      },
+    }
+  );
+};
+
+export const useDeleteAnnouncementSchedule = () => {
+  const queryClient = useQueryClient();
+  return useMutation(
+    (id) =>
+      toast.promise(
+        instance
+          .delete(`${BACKEND_URLS.annoucement}/schedules/${id}`)
+          .then((res) => res.data)
+          .catch((err) => {
+            throw new Error(getScheduleError(err, "Failed to delete schedule"));
+          }),
+        {
+          success: (data) => data?.message || "Schedule deleted",
+          loading: "Deleting schedule...",
+          error: (error) => error?.message || "Failed to delete schedule",
+        },
+        { style: { minWidth: "200px" } }
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["AnnouncementSchedules"]);
+      },
+    }
+  );
+};

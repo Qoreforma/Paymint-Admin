@@ -12,6 +12,9 @@ import {
   ModalBody,
   ModalHeader,
   ModalFooter,
+  Nav,
+  NavItem,
+  NavLink,
   UncontrolledDropdown,
   Badge,
 } from "reactstrap";
@@ -47,6 +50,7 @@ import LoadingSpinner from "../../../components/spinner";
 import Search from "../tables/Search";
 import SortToolTip from "../tables/SortTooltip";
 import AddModal from "./AddModal";
+import SchedulesTab from "./SchedulesTab";
 import { usePermission } from "../../../../utils/usePermission";
 
 const FilterOptions = [
@@ -77,6 +81,8 @@ const AnnouncementPage = () => {
 
   // console.log(data);
   const [sm, updateSm] = useState(false);
+  const activeTab = searchParams.get("tab") === "schedules" ? "schedules" : "announcements";
+  const [scheduleCreateOpen, setScheduleCreateOpen] = useState(false);
 
   const [formData, setFormData] = useState({
     title: "",
@@ -260,10 +266,17 @@ const AnnouncementPage = () => {
                   <ul className="nk-block-tools g-3">
                     {hasPermission("alerts.create") && (
                       <li className="nk-block-tools-opt">
-                        <Button color="primary" onClick={() => toggle("add")}>
-                          <Icon name="plus"></Icon>
-                          <span>Create Announcement</span>
-                        </Button>
+                        {activeTab === "schedules" ? (
+                          <Button color="primary" onClick={() => setScheduleCreateOpen(true)}>
+                            <Icon name="plus"></Icon>
+                            <span>Create Schedule</span>
+                          </Button>
+                        ) : (
+                          <Button color="primary" onClick={() => toggle("add")}>
+                            <Icon name="plus"></Icon>
+                            <span>Create Announcement</span>
+                          </Button>
+                        )}
                       </li>
                     )}
                   </ul>
@@ -274,6 +287,50 @@ const AnnouncementPage = () => {
         </BlockHead>
 
         <Block>
+          <Nav tabs className="mb-3">
+            <NavItem>
+              <NavLink
+                href="#announcements"
+                className={activeTab === "announcements" ? "active" : ""}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setSearchParams((prev) => {
+                    const next = new URLSearchParams(prev);
+                    next.delete("tab");
+                    return next;
+                  });
+                }}
+              >
+                <Icon name="bell" className="me-1" />
+                All Announcements
+              </NavLink>
+            </NavItem>
+            <NavItem>
+              <NavLink
+                href="#schedules"
+                className={activeTab === "schedules" ? "active" : ""}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setSearchParams((prev) => {
+                    const next = new URLSearchParams(prev);
+                    next.set("tab", "schedules");
+                    return next;
+                  });
+                }}
+              >
+                <Icon name="clock" className="me-1" />
+                Automated Schedules
+              </NavLink>
+            </NavItem>
+          </Nav>
+
+          {activeTab === "schedules" ? (
+            <SchedulesTab
+              hasPermission={hasPermission}
+              createModalOpen={scheduleCreateOpen}
+              onCloseCreateModal={() => setScheduleCreateOpen(false)}
+            />
+          ) : (
           <Card>
             <div className="card-inner border-bottom">
               <div className="card-title-group">
@@ -547,6 +604,7 @@ const AnnouncementPage = () => {
               </div>
             </div>
           </Card>
+          )}
         </Block>
 
         {/* Delete Confirmation Modal */}
