@@ -69,6 +69,7 @@ const RewardTiers = () => {
     tierId: "",
     emails: "",
     spinsCount: 1,
+    expiresInHours: "",
     reason: "Goodwill compensation for balance adjustment",
   });
 
@@ -200,7 +201,7 @@ const RewardTiers = () => {
       ...(formData.validUntil
         ? { validUntil: new Date(formData.validUntil).toISOString() }
         : (modal.edit ? { validUntil: null } : {})),
-      ...(modal.edit ? { isActive: formData.isActive } : {}),
+      isActive: Boolean(formData.isActive),
     };
 
     if (modal.add) {
@@ -238,6 +239,7 @@ const RewardTiers = () => {
       tierId: defaultTierId,
       emails: "",
       spinsCount: 1,
+      expiresInHours: "",
       reason: "Goodwill compensation for balance adjustment",
     });
   };
@@ -258,6 +260,9 @@ const RewardTiers = () => {
         tierId: grantModal.tierId,
         emails: grantModal.emails,
         spinsCount: Number(grantModal.spinsCount) || 1,
+        ...(grantModal.expiresInHours
+          ? { expiresInHours: Number(grantModal.expiresInHours) }
+          : {}),
         reason: grantModal.reason.trim(),
       },
       {
@@ -267,6 +272,7 @@ const RewardTiers = () => {
             tierId: "",
             emails: "",
             spinsCount: 1,
+            expiresInHours: "",
             reason: "Goodwill compensation for balance adjustment",
           });
         },
@@ -405,7 +411,7 @@ const RewardTiers = () => {
                         Mode: <strong className="text-dark">{tier.repeatMode}</strong>
                         {tier.repeatMode === "max-N" && ` (Max ${tier.maxRepeatCount}x)`}
                         {tier.perUserCap ? ` • User Cap: ${tier.perUserCap}` : ""}
-                        {tier.globalBudgetCap ? ` • Budget Cap: ${tier.globalBudgetCap}` : ""}
+                        {tier.globalBudgetCap ? ` • Budget Cap: ₦${Number(tier.globalBudgetCap).toLocaleString()}` : ""}
                         {tier.validFrom && (
                           <>
                             {" • "}
@@ -668,14 +674,14 @@ const RewardTiers = () => {
                 <Col xs="12" md="6">
                   <div className="form-group">
                     <label className="form-label" htmlFor="budget-cap">
-                      Global Budget Cap (Optional)
+                      Global Budget Cap (₦ Naira, Optional)
                     </label>
                     <input
                       id="budget-cap"
                       className="form-control"
                       type="number"
                       min="1"
-                      placeholder="Max total spins across all users"
+                      placeholder="Max total payout in ₦ (e.g. 50000)"
                       value={formData.globalBudgetCap}
                       onChange={(e) =>
                         setFormData({ ...formData, globalBudgetCap: e.target.value })
@@ -819,24 +825,25 @@ const RewardTiers = () => {
                   </div>
                 </Col>
 
-                {modal.edit && (
-                  <Col xs="12" md="6">
-                    <div className="custom-control custom-switch mt-2">
-                      <input
-                        type="checkbox"
-                        className="custom-control-input"
-                        id="tier-active"
-                        checked={formData.isActive}
-                        onChange={(e) =>
-                          setFormData({ ...formData, isActive: e.target.checked })
-                        }
-                      />
-                      <label className="custom-control-label fw-bold" htmlFor="tier-active">
-                        Tier Active
-                      </label>
+                <Col xs="12" md="6">
+                  <div className="custom-control custom-switch mt-2">
+                    <input
+                      type="checkbox"
+                      className="custom-control-input"
+                      id="tier-active"
+                      checked={formData.isActive}
+                      onChange={(e) =>
+                        setFormData({ ...formData, isActive: e.target.checked })
+                      }
+                    />
+                    <label className="custom-control-label fw-bold" htmlFor="tier-active">
+                      Tier Active
+                    </label>
+                    <div className="text-muted fs-11px">
+                      Turn OFF while setting up the wheel, then activate when ready.
                     </div>
-                  </Col>
-                )}
+                  </div>
+                </Col>
 
                 <Col xs="12">
                   <div className="form-group mt-2 d-flex flex-wrap gap-2">
@@ -962,7 +969,7 @@ const RewardTiers = () => {
                         </div>
                       </Col>
 
-                      <Col xs="12" md="6">
+                      <Col xs="12" md="4">
                         <div className="form-group">
                           <label className="form-label">
                             Spins per User <span className="text-danger">*</span>
@@ -983,7 +990,27 @@ const RewardTiers = () => {
                         </div>
                       </Col>
 
-                      <Col xs="12" md="6">
+                      <Col xs="12" md="4">
+                        <div className="form-group">
+                          <label className="form-label">Expires In (Hours, Optional)</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="8760"
+                            className="form-control"
+                            placeholder="No expiry if blank"
+                            value={grantModal.expiresInHours}
+                            onChange={(e) =>
+                              setGrantModal({
+                                ...grantModal,
+                                expiresInHours: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                      </Col>
+
+                      <Col xs="12" md="4">
                         <div className="form-group">
                           <label className="form-label">Reason / Audit Note</label>
                           <input

@@ -4,25 +4,57 @@ import { useGetRewardAnalytics } from "../../../../api/spinRewards";
 import { Icon, Button } from "../../../../components/Component";
 import { formatDateWithHyphen } from "../../../../utils/Utils";
 import ReferralDrilldownModal from "./ReferralDrilldownModal";
+import SpinTicketsModal from "./SpinTicketsModal";
+
+const SOURCE_BADGE_MAP = {
+  normal_referral: "bg-primary-dim text-primary",
+  funnel_1_welcome: "bg-info-dim text-info",
+  funnel_4_comeback: "bg-warning-dim text-warning",
+  monthly_activity: "bg-purple-dim text-purple",
+  leaderboard_prize: "bg-success-dim text-success",
+  manual_admin: "bg-light text-dark border",
+};
 
 const SpinAnalytics = () => {
-  const { data: analytics, isLoading } = useGetRewardAnalytics();
+  const [selectedTierId, setSelectedTierId] = useState("");
+  const { data: analytics, isLoading } = useGetRewardAnalytics(selectedTierId);
+
   const [drilldownModal, setDrilldownModal] = useState({
     open: false,
     filter: "all",
     tierId: null,
   });
 
+  const [ticketsModal, setTicketsModal] = useState({
+    open: false,
+    tierId: "",
+    source: "",
+    month: "",
+  });
+
   const openDrilldown = (filter = "all", tierId = null) => {
     setDrilldownModal({
       open: true,
       filter,
-      tierId: tierId || analytics?.activeCampaign?.tierId || null,
+      tierId: tierId || selectedTierId || analytics?.activeCampaign?.tierId || null,
     });
   };
 
   const closeDrilldown = () => {
     setDrilldownModal((prev) => ({ ...prev, open: false }));
+  };
+
+  const openTicketsInspector = ({ tierId = "", source = "", month = "" } = {}) => {
+    setTicketsModal({
+      open: true,
+      tierId: tierId !== undefined ? tierId : selectedTierId,
+      source,
+      month,
+    });
+  };
+
+  const closeTicketsInspector = () => {
+    setTicketsModal((prev) => ({ ...prev, open: false }));
   };
 
   if (isLoading) {
@@ -39,12 +71,33 @@ const SpinAnalytics = () => {
     totalPayoutValue = 0,
     totalBalanceDisbursed = 0,
     totalAirtimeDisbursed = 0,
-    totalTicketsEarned = 0,
     totalPendingTickets = 0,
+    totalExpiredTickets = 0,
+    selectedScopeStats = null,
+    sourceBreakdown = [],
+    monthlyBreakdown = [],
     activeCampaign = null,
     payoutsCountByStatus = { pending: 0, success: 0, failed: 0 },
     tierBreakdowns = [],
   } = analytics || {};
+
+  const scopeSpinsClaimed = selectedScopeStats?.totalSpinsClaimed ?? totalSpins;
+  const scopePendingTickets = selectedScopeStats?.totalPendingTickets ?? totalPendingTickets;
+  const scopeExpiredTickets = selectedScopeStats?.totalExpiredTickets ?? totalExpiredTickets;
+  const scopePayoutValue = selectedScopeStats?.totalPayoutValue ?? totalPayoutValue;
+  const scopeBalanceDisbursed =
+    selectedScopeStats?.totalBalanceDisbursed ?? totalBalanceDisbursed;
+  const scopeAirtimeDisbursed =
+    selectedScopeStats?.totalAirtimeDisbursed ?? totalAirtimeDisbursed;
+  const scopePayoutStatuses =
+    selectedScopeStats?.payoutsCountByStatus ?? payoutsCountByStatus;
+  const scopeLabel = selectedTierId
+    ? `In ${selectedScopeStats?.tierName || "Selected Round"}`
+    : "Across all rounds";
+
+  const selectedTierObj = selectedTierId
+    ? tierBreakdowns.find((t) => t.tierId === selectedTierId)
+    : null;
 
   return (
     <div className="py-2">
@@ -139,15 +192,15 @@ const SpinAnalytics = () => {
                   <h4 className="text-success fw-bold my-1">
                     {(activeCampaign.ticketsEarned || 0).toLocaleString()}
                   </h4>
-                  <span className="text-muted fs-11px d-block">Milestone tickets earned</span>
+                  <span className="text-muted fs-11px d-block">All tickets in this tier</span>
                   <span className="spin-card-click-hint text-success">Filter unlocked ↗</span>
                 </div>
               </Col>
               <Col xs="6" sm="3">
                 <div
                   className="bg-white p-2 rounded border text-center shadow-xs spin-interactive-card"
-                  onClick={() => openDrilldown("needsClose", activeCampaign.tierId)}
-                  title="Click to view referrers close to next spin"
+                  onClick={() => openTicketsInspector({ tierId: activeCampaign.tierId })}
+                  title="Click to inspect & manage pending spins"
                 >
                   <span className="text-muted fs-11px text-uppercase fw-bold d-block">
                     Pending Spins
@@ -155,8 +208,8 @@ const SpinAnalytics = () => {
                   <h4 className="text-warning fw-bold my-1">
                     {(activeCampaign.pendingTickets || 0).toLocaleString()}
                   </h4>
-                  <span className="text-muted fs-11px d-block">Waiting to be spun by users</span>
-                  <span className="spin-card-click-hint text-warning">Inspect close ↗</span>
+                  <span className="text-muted fs-11px d-block">Live &amp; ready to spin</span>
+                  <span className="spin-card-click-hint text-warning">Inspect / expire ↗</span>
                 </div>
               </Col>
             </Row>
@@ -171,38 +224,112 @@ const SpinAnalytics = () => {
                 No reward tier is currently within an active campaign date window.
               </span>
             </div>
-            <span className="text-muted fs-12px">Configure active dates in the Reward Tiers & Wheels tab</span>
+            <span className="text-muted fs-12px">Configure active dates in the Reward Tiers &amp; Wheels tab</span>
           </div>
         </Card>
       )}
 
-      {/* Responsive KPI Grid (adapts cleanly whether aside is open or closed) */}
+      {/* ── Round Selector & Tickets Control Bar ───────────────────── */}
+      <Card className="card-bordered mb-4">
+        <div className="card-inner p-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <span className="text-muted fs-12px fw-bold text-uppercase">
+              Viewing Breakdown For:
+            </span>
+            <select
+              className="form-select form-select-sm"
+              style={{ width: "auto", minWidth: "240px" }}
+              value={selectedTierId}
+              onChange={(e) => setSelectedTierId(e.target.value)}
+            >
+              <option value="">All Rounds (Lifetime)</option>
+              {tierBreakdowns.map((t) => (
+                <option key={t.tierId} value={t.tierId}>
+                  {t.tierName} {t.isActive ? "• Live" : "• Inactive"}
+                </option>
+              ))}
+            </select>
+            {selectedTierId && (
+              <Button
+                color="light"
+                size="xs"
+                className="btn-dim"
+                onClick={() => setSelectedTierId("")}
+              >
+                Reset to All
+              </Button>
+            )}
+          </div>
+
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            {selectedTierObj && (
+              <Button
+                color="light"
+                size="sm"
+                className="btn-dim"
+                onClick={() => openDrilldown("all", selectedTierObj.tierId)}
+              >
+                <Icon name="users" className="me-1" />
+                <span>Round Referrals</span>
+              </Button>
+            )}
+            <Button
+              color="primary"
+              size="sm"
+              outline
+              onClick={() => openTicketsInspector({ tierId: selectedTierId })}
+            >
+              <Icon name="ticket" className="me-1" />
+              <span>Inspect / Expire Pending Spins</span>
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {/* Responsive KPI Grid (scoped to Selected Round or All Rounds) */}
       <div className="spin-kpi-grid">
         <div
           className="spin-kpi-card spin-interactive-card"
-          onClick={() => openDrilldown("all")}
+          onClick={() =>
+            openDrilldown("all", selectedTierId || activeCampaign?.tierId || null)
+          }
           title="Click to view campaign referrals drilldown"
         >
           <span className="text-muted small text-uppercase fw-bold d-block">
             Campaign Referrals
           </span>
           <h3 className="text-primary mt-2 mb-0 fw-bold">
-            {(activeCampaign?.totalCampaignReferrals ?? 0).toLocaleString()}
+            {(
+              selectedTierObj?.totalReferrals ??
+              activeCampaign?.totalCampaignReferrals ??
+              0
+            ).toLocaleString()}
           </h3>
           <span className="text-muted fs-12px d-block">
-            {activeCampaign?.tierName ? `In ${activeCampaign.tierName}` : "Active campaign total"}
+            {selectedTierObj
+              ? `In ${selectedTierObj.tierName}`
+              : activeCampaign?.tierName
+              ? `In ${activeCampaign.tierName}`
+              : "Active campaign total"}
           </span>
           <span className="spin-card-click-hint">Click to inspect ↗</span>
         </div>
 
-        <div className="spin-kpi-card">
+        <div
+          className="spin-kpi-card spin-interactive-card"
+          onClick={() => openTicketsInspector({ tierId: selectedTierId })}
+          title="Click to inspect & manage live pending spins"
+        >
           <span className="text-muted small text-uppercase fw-bold d-block">
             Unclaimed Spins
           </span>
           <h3 className="text-warning mt-2 mb-0 fw-bold">
-            {totalPendingTickets.toLocaleString()}
+            {scopePendingTickets.toLocaleString()}
           </h3>
-          <span className="text-muted fs-12px">Tickets pending user spin</span>
+          <span className="text-muted fs-12px d-block">
+            Live tickets ({scopeExpiredTickets.toLocaleString()} expired)
+          </span>
+          <span className="spin-card-click-hint text-warning">Inspect / expire ↗</span>
         </div>
 
         <div className="spin-kpi-card">
@@ -210,9 +337,9 @@ const SpinAnalytics = () => {
             Total Spins Claimed
           </span>
           <h3 className="text-info mt-2 mb-0 fw-bold">
-            {totalSpins.toLocaleString()}
+            {scopeSpinsClaimed.toLocaleString()}
           </h3>
-          <span className="text-muted fs-12px">All-time lifetime spins</span>
+          <span className="text-muted fs-12px">{scopeLabel}</span>
         </div>
 
         <div className="spin-kpi-card">
@@ -220,9 +347,9 @@ const SpinAnalytics = () => {
             Total Disbursed
           </span>
           <h3 className="text-success mt-2 mb-0 fw-bold">
-            ₦{totalPayoutValue.toLocaleString()}
+            ₦{scopePayoutValue.toLocaleString()}
           </h3>
-          <span className="text-muted fs-12px">Combined reward payouts</span>
+          <span className="text-muted fs-12px">{scopeLabel}</span>
         </div>
 
         <div className="spin-kpi-card">
@@ -230,9 +357,9 @@ const SpinAnalytics = () => {
             Wallet Rewards
           </span>
           <h3 className="text-primary mt-2 mb-0 fw-bold">
-            ₦{totalBalanceDisbursed.toLocaleString()}
+            ₦{scopeBalanceDisbursed.toLocaleString()}
           </h3>
-          <span className="text-muted fs-12px">Credited to wallet balance</span>
+          <span className="text-muted fs-12px">{scopeLabel}</span>
         </div>
 
         <div className="spin-kpi-card">
@@ -240,9 +367,9 @@ const SpinAnalytics = () => {
             Airtime Rewards
           </span>
           <h3 className="text-warning mt-2 mb-0 fw-bold">
-            ₦{totalAirtimeDisbursed.toLocaleString()}
+            ₦{scopeAirtimeDisbursed.toLocaleString()}
           </h3>
-          <span className="text-muted fs-12px">Airtime top-up value</span>
+          <span className="text-muted fs-12px">{scopeLabel}</span>
         </div>
       </div>
 
@@ -253,7 +380,7 @@ const SpinAnalytics = () => {
             <div>
               <h6 className="mb-0 fw-bold">Fulfillment Status Breakdown</h6>
               <span className="text-muted fs-12px">
-                Real-time monitoring of automated reward payouts
+                Automated reward payouts ({scopeLabel.toLowerCase()})
               </span>
             </div>
 
@@ -261,19 +388,19 @@ const SpinAnalytics = () => {
               <div className="spin-status-pill success d-flex align-items-center gap-1 px-3 py-2 rounded">
                 <Icon name="check-circle" className="text-success" />
                 <span className="fs-12px fw-bold text-success">
-                  Success: {payoutsCountByStatus.success || 0}
+                  Success: {scopePayoutStatuses.success || 0}
                 </span>
               </div>
               <div className="spin-status-pill warning d-flex align-items-center gap-1 px-3 py-2 rounded">
                 <Icon name="clock" className="text-warning" />
                 <span className="fs-12px fw-bold text-warning">
-                  Pending: {payoutsCountByStatus.pending || 0}
+                  Pending: {scopePayoutStatuses.pending || 0}
                 </span>
               </div>
               <div className="spin-status-pill danger d-flex align-items-center gap-1 px-3 py-2 rounded">
                 <Icon name="alert-circle" className="text-danger" />
                 <span className="fs-12px fw-bold text-danger">
-                  Failed: {payoutsCountByStatus.failed || 0}
+                  Failed: {scopePayoutStatuses.failed || 0}
                 </span>
               </div>
             </div>
@@ -281,9 +408,157 @@ const SpinAnalytics = () => {
         </div>
       </Card>
 
+      {/* ── Spin Source Breakdown ──────────────────────────────────── */}
+      <Card className="card-bordered mb-4 overflow-hidden">
+        <div className="card-inner border-bottom p-3 bg-lighter d-flex flex-wrap align-items-center justify-content-between gap-2 h-auto">
+          <div>
+            <h6 className="mb-0 fw-bold">Spin Tickets by Source ({scopeLabel})</h6>
+            <span className="text-muted fs-12px">
+              Separates Normal Referral spins, Funnel 1 &amp; Funnel 4 spins, Monthly/Activity rewards, Leaderboard prizes, and Manual grants
+            </span>
+          </div>
+        </div>
+        <div className="table-responsive">
+          <table className="table table-tranx mb-0" style={{ minWidth: "600px" }}>
+            <thead className="table-light">
+              <tr className="tb-tnx-head">
+                <th>Spin Source</th>
+                <th>Total Earned</th>
+                <th>Claimed (Spun)</th>
+                <th>Pending (Left to Spin)</th>
+                <th>Expired</th>
+                <th className="text-end">Inspect / Expire</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sourceBreakdown.map((row) => (
+                <tr key={row.key} className="tb-tnx-item">
+                  <td>
+                    <span
+                      className={`badge ${
+                        SOURCE_BADGE_MAP[row.key] || "bg-light text-dark border"
+                      } fs-12px px-2 py-1`}
+                    >
+                      {row.label}
+                    </span>
+                  </td>
+                  <td className="fw-bold">{row.earned.toLocaleString()}</td>
+                  <td className="text-success fw-bold">{row.claimed.toLocaleString()}</td>
+                  <td>
+                    <span className="fw-bold text-warning">
+                      {row.pending.toLocaleString()}
+                    </span>
+                  </td>
+                  <td className="text-muted">{row.expired.toLocaleString()}</td>
+                  <td className="text-end">
+                    <Button
+                      color="light"
+                      size="xs"
+                      className="btn-dim"
+                      disabled={row.pending === 0 && row.earned === 0}
+                      onClick={() =>
+                        openTicketsInspector({ tierId: selectedTierId, source: row.key })
+                      }
+                    >
+                      <Icon name="eye" className="me-1" />
+                      View / Expire ({row.pending})
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* ── Monthly Spin Breakdown ─────────────────────────────────── */}
+      <Card className="card-bordered mb-4 overflow-hidden">
+        <div className="card-inner border-bottom p-3 bg-lighter d-flex flex-wrap align-items-center justify-content-between gap-2 h-auto">
+          <div>
+            <h6 className="mb-0 fw-bold">Monthly Spin Breakdown ({scopeLabel})</h6>
+            <span className="text-muted fs-12px">
+              Track spins granted per month — including Monthly/Activity or Leaderboard winners who still have unspun tickets
+            </span>
+          </div>
+        </div>
+        <div className="table-responsive">
+          <table className="table table-tranx mb-0" style={{ minWidth: "700px" }}>
+            <thead className="table-light">
+              <tr className="tb-tnx-head">
+                <th>Month</th>
+                <th>Earned</th>
+                <th>Claimed</th>
+                <th>Pending (Left)</th>
+                <th>Expired</th>
+                <th>Pending Breakdown by Source</th>
+                <th className="text-end">Manage</th>
+              </tr>
+            </thead>
+            <tbody>
+              {monthlyBreakdown.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-3 text-muted">
+                    No spin ticket history recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                monthlyBreakdown.map((m) => {
+                  const s = m.bySource || {};
+                  const pills = [
+                    { key: "monthly_activity", label: "Monthly/Activity", cls: "bg-purple-dim text-purple" },
+                    { key: "leaderboard_prize", label: "Leaderboard", cls: "bg-success-dim text-success" },
+                    { key: "normal_referral", label: "Referral", cls: "bg-primary-dim text-primary" },
+                    { key: "funnel_1_welcome", label: "Funnel 1", cls: "bg-info-dim text-info" },
+                    { key: "funnel_4_comeback", label: "Funnel 4", cls: "bg-warning-dim text-warning" },
+                    { key: "manual_admin", label: "Manual", cls: "bg-light text-dark border" },
+                  ].filter((p) => (s[p.key]?.earned || 0) > 0);
+
+                  return (
+                    <tr key={m.monthKey} className="tb-tnx-item">
+                      <td className="fw-bold text-dark">{m.monthLabel}</td>
+                      <td>{m.earned.toLocaleString()}</td>
+                      <td className="text-success fw-bold">{m.claimed.toLocaleString()}</td>
+                      <td className="text-warning fw-bold">{m.pending.toLocaleString()}</td>
+                      <td className="text-muted">{m.expired.toLocaleString()}</td>
+                      <td>
+                        <div className="d-flex flex-wrap gap-1">
+                          {pills.map((p) => {
+                            const bucket = s[p.key];
+                            return (
+                              <span key={p.key} className={`badge ${p.cls} fs-11px`}>
+                                {p.label}: {bucket.pending} left / {bucket.earned}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </td>
+                      <td className="text-end">
+                        <Button
+                          color="light"
+                          size="xs"
+                          className="btn-dim"
+                          onClick={() =>
+                            openTicketsInspector({
+                              tierId: selectedTierId,
+                              month: m.monthKey,
+                            })
+                          }
+                        >
+                          Inspect / Expire
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
       {/* Per-Tier Win Distribution Tables */}
       <div className="mt-4 pt-1 mb-3">
-        <h6 className="fw-bold mb-0">Tier Win Distribution Accuracy & Referrals</h6>
+        <h6 className="fw-bold mb-0">Tier Win Distribution Accuracy &amp; Referrals</h6>
       </div>
 
       {tierBreakdowns.length === 0 ? (
@@ -292,7 +567,12 @@ const SpinAnalytics = () => {
         </Card>
       ) : (
         tierBreakdowns.map((tier) => (
-          <Card key={tier.tierId} className="card-bordered mb-4 overflow-hidden">
+          <Card
+            key={tier.tierId}
+            className={`card-bordered mb-4 overflow-hidden ${
+              selectedTierId === tier.tierId ? "border-primary" : ""
+            }`}
+          >
             <div className="card-inner border-bottom p-3 d-flex flex-wrap justify-content-between align-items-center gap-2 bg-lighter h-auto">
               <div>
                 <div className="d-flex align-items-center gap-2 mb-1">
@@ -324,10 +604,40 @@ const SpinAnalytics = () => {
                   <span>Spins Claimed: <strong className="text-dark">{tier.spinsCount?.toLocaleString() ?? 0}</strong></span>
                   <span>•</span>
                   <span>Pending Spins: <strong className="text-warning">{tier.pendingTickets?.toLocaleString() ?? 0}</strong></span>
+                  <span>•</span>
+                  <span>Expired: <strong className="text-muted">{tier.expiredTickets?.toLocaleString() ?? 0}</strong></span>
                 </div>
+
+                {/* Compact Per-Tier Source Breakdown Pills */}
+                {Array.isArray(tier.sourceBreakdown) &&
+                  tier.sourceBreakdown.some((sb) => sb.earned > 0) && (
+                    <div className="d-flex flex-wrap gap-1 mt-2">
+                      {tier.sourceBreakdown
+                        .filter((sb) => sb.earned > 0)
+                        .map((sb) => (
+                          <span
+                            key={sb.key}
+                            className={`badge ${
+                              SOURCE_BADGE_MAP[sb.key] || "bg-light text-dark border"
+                            } fs-11px`}
+                          >
+                            {sb.label}: {sb.pending} pending / {sb.earned} total
+                          </span>
+                        ))}
+                    </div>
+                  )}
               </div>
 
-              <div className="d-flex align-items-center gap-2">
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <Button
+                  color="light"
+                  size="xs"
+                  className="btn-dim"
+                  onClick={() => openTicketsInspector({ tierId: tier.tierId })}
+                >
+                  <Icon name="ticket" className="me-1" />
+                  Tickets ({tier.pendingTickets || 0})
+                </Button>
                 <Button
                   color="light"
                   size="xs"
@@ -413,6 +723,19 @@ const SpinAnalytics = () => {
           toggle={closeDrilldown}
           tierId={drilldownModal.tierId}
           initialFilter={drilldownModal.filter}
+        />
+      )}
+
+      {/* Spin Tickets Inspector & Expiry Modal */}
+      {ticketsModal.open && (
+        <SpinTicketsModal
+          isOpen={ticketsModal.open}
+          toggle={closeTicketsInspector}
+          tiers={tierBreakdowns}
+          months={monthlyBreakdown}
+          initialTierId={ticketsModal.tierId}
+          initialSource={ticketsModal.source}
+          initialMonth={ticketsModal.month}
         />
       )}
     </div>

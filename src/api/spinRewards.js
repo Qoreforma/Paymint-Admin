@@ -334,16 +334,80 @@ export const useCalculateCost = () => {
 
 // ─── Analytics ─────────────────────────────────────────────────────────────
 
-export const useGetRewardAnalytics = () => {
+export const useGetRewardAnalytics = (tierId = "") => {
   return useQuery(
-    ["RewardAnalytics"],
+    ["RewardAnalytics", tierId || "all"],
     async () => {
-      const res = await instance.get(BACKEND_URLS.rewardAnalytics);
+      const url = tierId
+        ? `${BACKEND_URLS.rewardAnalytics}?tierId=${encodeURIComponent(tierId)}`
+        : BACKEND_URLS.rewardAnalytics;
+      const res = await instance.get(url);
       return res?.data?.data;
     },
     {
       refetchInterval: 30000,
       retry: 1,
+    }
+  );
+};
+
+export const useGetSpinTicketsInspector = (filters = {}, enabled = true) => {
+  const { tierId, source, month, status = "pending", search, page = 1, limit = 15 } = filters;
+  return useQuery(
+    ["SpinTicketsInspector", tierId || "", source || "", month || "", status, search || "", page, limit],
+    async () => {
+      const params = new URLSearchParams();
+      if (tierId) params.set("tierId", tierId);
+      if (source) params.set("source", source);
+      if (month) params.set("month", month);
+      if (status) params.set("status", status);
+      if (search) params.set("search", search);
+      params.set("page", String(page));
+      params.set("limit", String(limit));
+      const res = await instance.get(`${BACKEND_URLS.rewardAnalytics}/tickets?${params.toString()}`);
+      return res?.data?.data;
+    },
+    {
+      enabled,
+      retry: 1,
+      keepPreviousData: true,
+      refetchOnWindowFocus: false,
+    }
+  );
+};
+
+export const previewExpireSpinTickets = async (payload) => {
+  const res = await instance.post(`${BACKEND_URLS.rewardAnalytics}/tickets/expire`, {
+    ...payload,
+    dryRun: true,
+  });
+  return res?.data?.data;
+};
+
+export const useExpireSpinTickets = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation(
+    (payload) =>
+      toast.promise(
+        instance
+          .post(`${BACKEND_URLS.rewardAnalytics}/tickets/expire`, {
+            ...payload,
+            dryRun: false,
+          })
+          .then((res) => res.data),
+        {
+          loading: "Updating spin tickets...",
+          success: (res) => res?.message || "Spin tickets updated successfully",
+          error: (err) =>
+            err?.response?.data?.message || "Failed to update spin tickets",
+        }
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["RewardAnalytics"]);
+        queryClient.invalidateQueries(["SpinTicketsInspector"]);
+      },
     }
   );
 };
