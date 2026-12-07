@@ -184,6 +184,19 @@ const WheelEditor = ({ isOpen, toggle, tier, rules = [] }) => {
   );
   const isSumValid = currentPoolSize > 0 && totalAllocatedTickets === currentPoolSize;
 
+  // Enforce unique (rewardType, rewardValue) pairs so pool outcomes map unambiguously
+  const seenPairs = new Set();
+  const duplicatePairKeys = new Set();
+  for (const s of segments) {
+    const key = `${s.rewardType}:${Number(s.rewardValue) || 0}`;
+    if (seenPairs.has(key)) {
+      duplicatePairKeys.add(key);
+    } else {
+      seenPairs.add(key);
+    }
+  }
+  const hasDuplicatePairs = duplicatePairKeys.size > 0;
+
   // Batch reward cost
   const totalCostOfBatch = segments.reduce(
     (sum, s) => sum + (Number(s.rewardValue) || 0) * (Number(s.ticketCount) || 0),
@@ -252,7 +265,7 @@ const WheelEditor = ({ isOpen, toggle, tier, rules = [] }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!isSumValid) return;
+    if (!isSumValid || hasDuplicatePairs) return;
 
     const payload = {
       tierId: tier._id,
@@ -786,6 +799,15 @@ const WheelEditor = ({ isOpen, toggle, tier, rules = [] }) => {
               </div>
 
               {/* Validation Alert */}
+              {hasDuplicatePairs && (
+                <div className="alert alert-danger py-2 px-3 mb-3 d-flex align-items-center gap-2">
+                  <Icon name="alert-circle" style={{ fontSize: "18px" }}></Icon>
+                  <span style={{ fontSize: "13px" }}>
+                    Duplicate segment configuration detected: each <strong>(Reward Type, Amount)</strong> combination can only appear once (you can mix Cash and Airtime for the same amount, but cannot duplicate the same type and amount).
+                  </span>
+                </div>
+              )}
+
               {!isSumValid && (
                 <div className="alert alert-warning py-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
                   <div className="d-flex align-items-center gap-2">
@@ -825,7 +847,7 @@ const WheelEditor = ({ isOpen, toggle, tier, rules = [] }) => {
                   <Button
                     color="primary"
                     type="submit"
-                    disabled={!isSumValid || isCreating || isEditing}
+                    disabled={!isSumValid || hasDuplicatePairs || isCreating || isEditing}
                     className="spin-btn-submit text-white"
                   >
                     {isCreating || isEditing

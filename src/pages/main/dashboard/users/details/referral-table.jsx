@@ -26,6 +26,7 @@ import {
   usePreviewInfluencerBatchRelease,
   useReleaseInfluencerBatch,
   useReviewInfluencerBonus,
+  useReviewRegularMilestoneBonus,
 } from "../../../../../api/users/user";
 
 const RULE_LABELS = {
@@ -38,6 +39,7 @@ const RULE_LABELS = {
 };
 
 const BONUS_STATUS_COLORS = {
+  earned: "warning",
   pending_review: "warning",
   approved: "info",
   flagged: "danger",
@@ -63,10 +65,13 @@ const ReferralUserList = ({
 }) => {
   const isInfluencer = userType === "influencer" || userType === "micro-influencer";
   const summary = referralsData?.influencerSummary;
+  const regularSummary = referralsData?.regularSummary;
   const [releaseModalOpen, setReleaseModalOpen] = useState(false);
   const [reconfirmWarning, setReconfirmWarning] = useState(null);
 
   const { mutate: reviewBonus, isLoading: isReviewing } = useReviewInfluencerBonus(userId);
+  const { mutate: reviewRegularMilestone, isLoading: isReviewingRegular } =
+    useReviewRegularMilestoneBonus(userId);
   const { mutate: clawbackPaid, isLoading: isClawingBack } = useClawbackPaidInfluencerBonus(userId);
   const {
     data: previewResponse,
@@ -102,6 +107,18 @@ const ReferralUserList = ({
         ) ?? "";
     }
     reviewBonus({ referralId, ruleType, action, reason });
+  };
+
+  const handleReviewRegular = (referralId, bonusConfigId, action) => {
+    let reason = "";
+    if (action === "reject") {
+      reason =
+        window.prompt(
+          "Reason for rejecting this regular referral milestone:",
+          "Flagged by anti-abuse guard",
+        ) ?? "";
+    }
+    reviewRegularMilestone({ referralId, bonusConfigId, action, reason });
   };
 
   const handleClawbackPaid = (referralId, ruleType) => {
@@ -144,6 +161,51 @@ const ReferralUserList = ({
 
   return (
     <React.Fragment>
+      {!isInfluencer && regularSummary && (
+        <div className="row g-2 mb-3">
+          <div className="col-6 col-md-3">
+            <div className="p-2 border rounded bg-light">
+              <div className="text-soft" style={{ fontSize: "11px" }}>
+                Pending Payout
+              </div>
+              <div className="fw-bold text-warning" style={{ fontSize: "15px" }}>
+                {formatter("NGN").format(regularSummary.pending ?? 0)}
+              </div>
+            </div>
+          </div>
+          <div className="col-6 col-md-3">
+            <div className="p-2 border rounded bg-light">
+              <div className="text-soft" style={{ fontSize: "11px" }}>
+                Flagged (Held)
+              </div>
+              <div className="fw-bold text-danger" style={{ fontSize: "15px" }}>
+                {formatter("NGN").format(regularSummary.flagged ?? 0)}
+              </div>
+            </div>
+          </div>
+          <div className="col-6 col-md-3">
+            <div className="p-2 border rounded bg-light">
+              <div className="text-soft" style={{ fontSize: "11px" }}>
+                Total Paid
+              </div>
+              <div className="fw-bold text-success" style={{ fontSize: "15px" }}>
+                {formatter("NGN").format(regularSummary.paid ?? 0)}
+              </div>
+            </div>
+          </div>
+          <div className="col-6 col-md-3">
+            <div className="p-2 border rounded bg-light">
+              <div className="text-soft" style={{ fontSize: "11px" }}>
+                Rejected
+              </div>
+              <div className="fw-bold text-muted" style={{ fontSize: "15px" }}>
+                {formatter("NGN").format(regularSummary.rejected ?? 0)}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isInfluencer && summary && (
         <div className="row g-2 mb-3">
           <div className="col-6 col-md-3">
@@ -222,16 +284,14 @@ const ReferralUserList = ({
                 <DataTableRow size="sm">
                   <span className="tb-tnx-head bg-white text-secondary">Date Joined</span>
                 </DataTableRow>
-                {isInfluencer && (
-                  <DataTableRow size="md">
-                    <span className="tb-tnx-head bg-white text-secondary">Device / Abuse</span>
-                  </DataTableRow>
-                )}
-                {isInfluencer && (
-                  <DataTableRow size="md">
-                    <span className="tb-tnx-head bg-white text-secondary">Earned Rules &amp; Review</span>
-                  </DataTableRow>
-                )}
+                <DataTableRow size="md">
+                  <span className="tb-tnx-head bg-white text-secondary">Device / Abuse</span>
+                </DataTableRow>
+                <DataTableRow size="md">
+                  <span className="tb-tnx-head bg-white text-secondary">
+                    {isInfluencer ? "Earned Rules & Review" : "Milestones & Review"}
+                  </span>
+                </DataTableRow>
                 <DataTableRow size="sm">
                   <span className="tb-tnx-head bg-white text-secondary">App Version</span>
                 </DataTableRow>
@@ -243,11 +303,19 @@ const ReferralUserList = ({
               {list?.map((item, idx) => {
                 const referred = item?.referredId;
                 const infBonuses = item?.influencerBonuses || [];
+                const regularMilestones = item?.bonusMilestones || [];
                 const flaggedEntry = infBonuses.find((b) => b.status === "flagged" || b.flagReason);
+                const flaggedMilestone = regularMilestones.find(
+                  (m) => m.status === "flagged" || m.flagReason,
+                );
+                const activeFlagReason = isInfluencer
+                  ? flaggedEntry?.flagReason
+                  : flaggedMilestone?.flagReason;
                 const deviceId =
                   referred?.registrationDeviceId ||
                   referred?.deviceHistory?.[0] ||
-                  infBonuses.find((b) => b.deviceIdSnapshot)?.deviceIdSnapshot;
+                  infBonuses.find((b) => b.deviceIdSnapshot)?.deviceIdSnapshot ||
+                  regularMilestones.find((m) => m.deviceIdSnapshot)?.deviceIdSnapshot;
 
                 return (
                   <DataTableItem className="text-secondary" key={item?._id || idx}>
@@ -289,34 +357,32 @@ const ReferralUserList = ({
                       </span>
                     </DataTableRow>
 
-                    {isInfluencer && (
-                      <DataTableRow size="md">
-                        <div style={{ fontSize: "11px", maxWidth: "175px" }}>
-                          {!referred?.emailVerifiedAt ? (
-                            <Badge color="warning" className="badge-sm badge-dim mb-1">
-                              Email Unverified
-                            </Badge>
-                          ) : flaggedEntry?.flagReason ? (
-                            <Badge color="danger" className="badge-sm badge-dim mb-1">
-                              {flaggedEntry.flagReason}
-                            </Badge>
-                          ) : (
-                            <Badge color="success" className="badge-sm badge-dim mb-1">
-                              Verified &amp; Clean
-                            </Badge>
-                          )}
-                          {deviceId && (
-                            <div className="text-soft text-truncate" title={deviceId}>
-                              Dev: {truncateText(deviceId, 14)}
-                            </div>
-                          )}
-                        </div>
-                      </DataTableRow>
-                    )}
+                    <DataTableRow size="md">
+                      <div style={{ fontSize: "11px", maxWidth: "185px" }}>
+                        {!referred?.emailVerifiedAt ? (
+                          <Badge color="warning" className="badge-sm badge-dim mb-1">
+                            Email Unverified
+                          </Badge>
+                        ) : activeFlagReason ? (
+                          <Badge color="danger" className="badge-sm badge-dim mb-1">
+                            {activeFlagReason}
+                          </Badge>
+                        ) : (
+                          <Badge color="success" className="badge-sm badge-dim mb-1">
+                            Verified &amp; Clean
+                          </Badge>
+                        )}
+                        {deviceId && (
+                          <div className="text-soft text-truncate" title={deviceId}>
+                            Dev: {truncateText(deviceId, 14)}
+                          </div>
+                        )}
+                      </div>
+                    </DataTableRow>
 
-                    {isInfluencer && (
-                      <DataTableRow size="md">
-                        {infBonuses.length === 0 ? (
+                    <DataTableRow size="md">
+                      {isInfluencer ? (
+                        infBonuses.length === 0 ? (
                           <span className="text-soft" style={{ fontSize: "12px" }}>
                             No rule earned yet
                           </span>
@@ -374,9 +440,68 @@ const ReferralUserList = ({
                               </div>
                             ))}
                           </div>
-                        )}
-                      </DataTableRow>
-                    )}
+                        )
+                      ) : regularMilestones.length === 0 ? (
+                        <span className="text-soft" style={{ fontSize: "12px" }}>
+                          No milestone earned yet
+                        </span>
+                      ) : (
+                        <div className="d-flex flex-column gap-1">
+                          {regularMilestones.map((ms) => (
+                            <div
+                              key={ms._id || ms.bonusConfigId}
+                              className="d-flex align-items-center gap-1 flex-wrap"
+                              style={{ fontSize: "11px" }}
+                            >
+                              <Badge
+                                color={BONUS_STATUS_COLORS[ms.status] || "secondary"}
+                                className="badge-sm badge-dim"
+                              >
+                                ₦{Number(ms.bonusAmount ?? 0).toLocaleString()} ({ms.status})
+                              </Badge>
+                              {ms.flagReason && (
+                                <span className="text-danger" style={{ fontSize: "10px" }}>
+                                  {ms.flagReason}
+                                </span>
+                              )}
+                              {ms.rejectionReason && ms.status === "rejected" && (
+                                <span className="text-soft" style={{ fontSize: "10px" }}>
+                                  ({ms.rejectionReason})
+                                </span>
+                              )}
+                              {hasUpdatePermission && ms.status !== "paid" && (
+                                <>
+                                  {ms.status !== "approved" && (
+                                    <button
+                                      type="button"
+                                      disabled={isReviewingRegular}
+                                      className="btn btn-xs btn-outline-success py-0 px-1"
+                                      onClick={() =>
+                                        handleReviewRegular(item._id, ms.bonusConfigId, "approve")
+                                      }
+                                    >
+                                      Approve
+                                    </button>
+                                  )}
+                                  {ms.status !== "rejected" && (
+                                    <button
+                                      type="button"
+                                      disabled={isReviewingRegular}
+                                      className="btn btn-xs btn-outline-danger py-0 px-1"
+                                      onClick={() =>
+                                        handleReviewRegular(item._id, ms.bonusConfigId, "reject")
+                                      }
+                                    >
+                                      Reject
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </DataTableRow>
 
                     <DataTableRow size="sm">
                       {referred?.appVersion ? (

@@ -374,6 +374,9 @@ const CashbacksMasterPage = () => {
                               <Badge color="outline-primary" className="ms-1 text-uppercase" style={{ fontSize: "11px" }}>
                                 {item.type}
                               </Badge>
+                              <span className="d-block text-muted" style={{ fontSize: "11px" }}>
+                                {Number(item.cap) > 0 ? `Cap: ${formatter("NGN").format(item.cap)}` : "Uncapped"}
+                              </span>
                             </span>
                           </DataTableRow>
                           <DataTableRow>

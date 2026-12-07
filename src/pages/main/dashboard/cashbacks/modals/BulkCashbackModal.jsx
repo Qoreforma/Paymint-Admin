@@ -32,6 +32,7 @@ const BulkCashbackModal = ({ modal, closeModal, selected, onComplete }) => {
       status: { label: "Keep Unchanged", value: "unchanged" },
       type: { label: "Keep Unchanged", value: "unchanged" },
       value: "",
+      cap: "",
     },
   });
 
@@ -57,8 +58,12 @@ const BulkCashbackModal = ({ modal, closeModal, selected, onComplete }) => {
       data.value = Number(formData.value);
     }
 
+    if (formData.cap !== "" && formData.cap !== undefined && formData.cap !== null) {
+      data.cap = Math.max(0, Number(formData.cap));
+    }
+
     if (Object.keys(data).length === 0) {
-      toast.error("Please specify at least one field (status, type, or value) to update");
+      toast.error("Please specify at least one field (status, type, value, or cap) to update");
       return;
     }
 
@@ -135,6 +140,21 @@ const BulkCashbackModal = ({ modal, closeModal, selected, onComplete }) => {
                   <small className="text-muted">
                     {selectedType?.value === "percentage" ? "Enter % value" : "Enter flat amount (NGN)"}
                   </small>
+                </div>
+              </Col>
+
+              <Col md="12">
+                <div className="form-group">
+                  <label className="form-label">Max Cap (₦)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    className="form-control"
+                    placeholder="Leave blank to keep unchanged (0 = uncapped)"
+                    {...register("cap")}
+                  />
+                  <small className="text-muted">Enter 0 for uncapped, or max NGN cashback per transaction.</small>
                 </div>
               </Col>
 

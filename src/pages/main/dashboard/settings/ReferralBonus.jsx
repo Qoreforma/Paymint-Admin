@@ -142,8 +142,10 @@ const ReferralBonusPage = () => {
   const [formData, setFormData] = useState({
     name: "",
     value: "",
-    type: "",
+    type: "flat",
     threshold: "",
+    cap: "0",
+    isActive: true,
   });
 
   const editRefBonus = (e) => {
@@ -151,9 +153,11 @@ const ReferralBonusPage = () => {
 
     let data = {
       name: e.target.name.value,
-      value: e.target.value.value,
-      bonusType: formData.type,
-      threshold: e.target.threshold.value,
+      value: Number(e.target.value.value),
+      bonusType: formData.type || "flat",
+      threshold: Number(e.target.threshold.value),
+      cap: e.target.cap?.value === "" || e.target.cap?.value === undefined ? 0 : Math.max(0, Number(e.target.cap.value)),
+      isActive: Boolean(formData.isActive),
     };
 
     editBonus(data);
@@ -165,9 +169,11 @@ const ReferralBonusPage = () => {
 
     let data = {
       name: e.target.name.value,
-      value: e.target.value.value,
-      bonusType: formData.type,
-      threshold: e.target.threshold.value,
+      value: Number(e.target.value.value),
+      bonusType: formData.type || "flat",
+      threshold: Number(e.target.threshold.value),
+      cap: e.target.cap?.value === "" || e.target.cap?.value === undefined ? 0 : Math.max(0, Number(e.target.cap.value)),
+      isActive: Boolean(formData.isActive),
     };
 
     createBonus(data);
@@ -180,8 +186,10 @@ const ReferralBonusPage = () => {
         setFormData({
           name: item.name,
           value: item.value,
-          type: item.bonusType,
+          type: item.bonusType || "flat",
           threshold: item.threshold,
+          cap: item.cap ?? 0,
+          isActive: item.isActive !== false,
         });
       }
     });
@@ -201,8 +209,10 @@ const ReferralBonusPage = () => {
     setFormData({
       name: "",
       value: "",
-      type: "",
+      type: "flat",
       threshold: "",
+      cap: "0",
+      isActive: true,
     });
   };
 
@@ -297,9 +307,15 @@ const ReferralBonusPage = () => {
                       <div className="data-col">
                         <span className="data-label fw-bold ccap">
                           {item?.name}
+                          <span className={`badge ms-2 ${item?.isActive === false ? "bg-secondary" : "bg-success"}`} style={{ fontSize: "10px" }}>
+                            {item?.isActive === false ? "Inactive" : "Active"}
+                          </span>
                           <br />
                           <span className="fw-normal" style={{ fontSize: "14px" }}>
                             Threshold: {item?.threshold?.toLocaleString()}
+                            {Number(item?.cap) > 0
+                              ? ` · Cap: ${formatter("NGN").format(item.cap)}`
+                              : " · Uncapped"}
                           </span>
                         </span>
                         {item?.bonusType === "flat" ? (
@@ -661,6 +677,40 @@ const ReferralBonusPage = () => {
                                 />
                               </div>
                             </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label" htmlFor="edit-ref-cap">
+                                  Max Cap (₦)
+                                </label>
+                                <input
+                                  id="edit-ref-cap"
+                                  className="form-control"
+                                  name="cap"
+                                  defaultValue={formData.cap}
+                                  placeholder="0 = uncapped"
+                                  min="0"
+                                  step="any"
+                                  type="number"
+                                />
+                              </div>
+                            </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label">Status</label>
+                                <RSelect
+                                  options={[
+                                    { label: "Active", value: true },
+                                    { label: "Inactive", value: false },
+                                  ]}
+                                  value={{
+                                    label: formData.isActive ? "Active" : "Inactive",
+                                    value: formData.isActive,
+                                  }}
+                                  onChange={(e) => setFormData({ ...formData, isActive: e.value })}
+                                  isSearchable={false}
+                                />
+                              </div>
+                            </Col>
 
                             <Col size="12">
                               <ul className="align-center flex-wrap flex-sm-nowrap gx-4 gy-2">
@@ -772,6 +822,40 @@ const ReferralBonusPage = () => {
                                   pattern="[0-9]*[.,]?[0-9]*"
                                   type="text"
                                   inputmode="decimal"
+                                />
+                              </div>
+                            </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label" htmlFor="add-ref-cap">
+                                  Max Cap (₦)
+                                </label>
+                                <input
+                                  id="add-ref-cap"
+                                  className="form-control"
+                                  name="cap"
+                                  defaultValue="0"
+                                  placeholder="0 = uncapped"
+                                  min="0"
+                                  step="any"
+                                  type="number"
+                                />
+                              </div>
+                            </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label">Status</label>
+                                <RSelect
+                                  options={[
+                                    { label: "Active", value: true },
+                                    { label: "Inactive", value: false },
+                                  ]}
+                                  value={{
+                                    label: formData.isActive ? "Active" : "Inactive",
+                                    value: formData.isActive,
+                                  }}
+                                  onChange={(e) => setFormData({ ...formData, isActive: e.value })}
+                                  isSearchable={false}
                                 />
                               </div>
                             </Col>

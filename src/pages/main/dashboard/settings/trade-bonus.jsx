@@ -43,40 +43,55 @@ const TradeBonusPage = () => {
   const [formData, setFormData] = useState({
     name: "",
     value: "",
-    type: "",
+    type: "flat",
     threshold: "",
+    maxCashbackAmount: "",
+    isActive: true,
+    startDate: "",
+    endDate: "",
   });
 
-  const editTradeBonus = (e) => {
-    e.preventDefault();
-
-    let data = {
-      name: e.target.name.value,
-      value: e.target.value.value,
-      bonusType: formData.type,
-      amountRequired: e.target.threshold.value,
-    };
-    editBonus(data);
+  const closeModal = () =>
     setModal({
       add: false,
       edit: false,
     });
+
+  const buildPayload = (e) => {
+    const payload = {
+      name: e.target.name.value,
+      value: Number(e.target.value.value),
+      bonusType: formData.type || "flat",
+      amountRequired: Number(e.target.threshold.value),
+      isActive: Boolean(formData.isActive),
+    };
+    const capVal = e.target.maxCashbackAmount?.value;
+    if (capVal !== "" && capVal !== undefined) {
+      payload.maxCashbackAmount = Math.max(0, Number(capVal));
+    }
+    const startVal = e.target.startDate?.value;
+    if (startVal) payload.startDate = new Date(startVal).toISOString();
+    const endVal = e.target.endDate?.value;
+    if (endVal) payload.endDate = new Date(endVal).toISOString();
+    return payload;
+  };
+
+  const editTradeBonus = (e) => {
+    e.preventDefault();
+    editBonus(buildPayload(e));
+    closeModal();
   };
 
   const createTradeBonus = (e) => {
     e.preventDefault();
+    createBonus(buildPayload(e));
+    closeModal();
+  };
 
-    let data = {
-      name: e.target.name.value,
-      value: e.target.value.value,
-      bonusType: formData.type,
-      amountRequired: e.target.threshold.value,
-    };
-    createBonus(data);
-    setModal({
-      add: false,
-      edit: false,
-    });
+  const formatDateInput = (val) => {
+    if (!val) return "";
+    const d = new Date(val);
+    return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
   };
 
   const onEditClick = (id) => {
@@ -85,8 +100,12 @@ const TradeBonusPage = () => {
         setFormData({
           name: item.name,
           value: item.value,
-          type: item.bonusType,
+          type: item.bonusType || "flat",
           threshold: item.amountRequired,
+          maxCashbackAmount: item.maxCashbackAmount ?? "",
+          isActive: item.isActive !== false,
+          startDate: formatDateInput(item.startDate),
+          endDate: formatDateInput(item.endDate),
         });
       }
     });
@@ -160,12 +179,22 @@ const TradeBonusPage = () => {
                     <BlockBetween>
                       <h6 className="overline-title mb-0">paymint Bonuses</h6>
                       <div
-                        onClick={() =>
+                        onClick={() => {
+                          setFormData({
+                            name: "",
+                            value: "",
+                            type: "flat",
+                            threshold: "",
+                            maxCashbackAmount: "",
+                            isActive: true,
+                            startDate: "",
+                            endDate: "",
+                          });
                           setModal({
                             add: true,
                             edit: false,
-                          })
-                        }
+                          });
+                        }}
                       >
                         <a href="#edit" onClick={(e) => e.preventDefault()} className="text-primary">
                           Create
@@ -179,9 +208,15 @@ const TradeBonusPage = () => {
                       <div className="data-col">
                         <span className="data-label fw-bold ccap">
                           {item?.name}
+                          <span className={`badge ms-2 ${item?.isActive === false ? "bg-secondary" : "bg-success"}`} style={{ fontSize: "10px" }}>
+                            {item?.isActive === false ? "Inactive" : "Active"}
+                          </span>
                           <br />
                           <span className="fw-normal" style={{ fontSize: "14px" }}>
                             Threshold: {item?.amountRequired?.toLocaleString()}
+                            {Number(item?.maxCashbackAmount) > 0
+                              ? ` · Cap: ${formatter("NGN").format(item.maxCashbackAmount)}`
+                              : " · Uncapped"}
                           </span>
                         </span>
                         {item?.bonusType === "flat" ? (
@@ -219,7 +254,7 @@ const TradeBonusPage = () => {
                   href="#dropdownitem"
                   onClick={(ev) => {
                     ev.preventDefault();
-                    setModal(false);
+                    closeModal();
                   }}
                   className="close"
                 >
@@ -303,6 +338,68 @@ const TradeBonusPage = () => {
                                 />
                               </div>
                             </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label" htmlFor="edit-maxCashbackAmount">
+                                  Max Cap (₦)
+                                </label>
+                                <input
+                                  id="edit-maxCashbackAmount"
+                                  className="form-control"
+                                  name="maxCashbackAmount"
+                                  defaultValue={formData.maxCashbackAmount}
+                                  placeholder="0 = uncapped"
+                                  min="0"
+                                  step="any"
+                                  type="number"
+                                />
+                              </div>
+                            </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label">Status</label>
+                                <RSelect
+                                  options={[
+                                    { label: "Active", value: true },
+                                    { label: "Inactive", value: false },
+                                  ]}
+                                  value={{
+                                    label: formData.isActive ? "Active" : "Inactive",
+                                    value: formData.isActive,
+                                  }}
+                                  onChange={(e) => setFormData({ ...formData, isActive: e.value })}
+                                  isSearchable={false}
+                                />
+                              </div>
+                            </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label" htmlFor="edit-startDate">
+                                  Start Date (Optional)
+                                </label>
+                                <input
+                                  id="edit-startDate"
+                                  className="form-control"
+                                  name="startDate"
+                                  defaultValue={formData.startDate}
+                                  type="date"
+                                />
+                              </div>
+                            </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label" htmlFor="edit-endDate">
+                                  End Date (Optional)
+                                </label>
+                                <input
+                                  id="edit-endDate"
+                                  className="form-control"
+                                  name="endDate"
+                                  defaultValue={formData.endDate}
+                                  type="date"
+                                />
+                              </div>
+                            </Col>
 
                             <Col size="12">
                               <ul className="align-center flex-wrap flex-sm-nowrap gx-4 gy-2">
@@ -316,7 +413,7 @@ const TradeBonusPage = () => {
                                     href="#dropdownitem"
                                     onClick={(ev) => {
                                       ev.preventDefault();
-                                      setModal(false);
+                                      closeModal();
                                     }}
                                     className="link link-light"
                                   >
@@ -348,7 +445,7 @@ const TradeBonusPage = () => {
                   href="#dropdownitem"
                   onClick={(ev) => {
                     ev.preventDefault();
-                    setModal(false);
+                    closeModal();
                   }}
                   className="close"
                 >
@@ -427,6 +524,65 @@ const TradeBonusPage = () => {
                                 />
                               </div>
                             </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label" htmlFor="add-maxCashbackAmount">
+                                  Max Cap (₦)
+                                </label>
+                                <input
+                                  id="add-maxCashbackAmount"
+                                  className="form-control"
+                                  name="maxCashbackAmount"
+                                  placeholder="0 = uncapped"
+                                  min="0"
+                                  step="any"
+                                  type="number"
+                                />
+                              </div>
+                            </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label">Status</label>
+                                <RSelect
+                                  options={[
+                                    { label: "Active", value: true },
+                                    { label: "Inactive", value: false },
+                                  ]}
+                                  value={{
+                                    label: formData.isActive ? "Active" : "Inactive",
+                                    value: formData.isActive,
+                                  }}
+                                  onChange={(e) => setFormData({ ...formData, isActive: e.value })}
+                                  isSearchable={false}
+                                />
+                              </div>
+                            </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label" htmlFor="add-startDate">
+                                  Start Date (Optional)
+                                </label>
+                                <input
+                                  id="add-startDate"
+                                  className="form-control"
+                                  name="startDate"
+                                  type="date"
+                                />
+                              </div>
+                            </Col>
+                            <Col md="6">
+                              <div className="form-group">
+                                <label className="form-label" htmlFor="add-endDate">
+                                  End Date (Optional)
+                                </label>
+                                <input
+                                  id="add-endDate"
+                                  className="form-control"
+                                  name="endDate"
+                                  type="date"
+                                />
+                              </div>
+                            </Col>
 
                             <Col size="12">
                               <ul className="align-center flex-wrap flex-sm-nowrap gx-4 gy-2">
@@ -440,7 +596,7 @@ const TradeBonusPage = () => {
                                     href="#dropdownitem"
                                     onClick={(ev) => {
                                       ev.preventDefault();
-                                      setModal(false);
+                                      closeModal();
                                     }}
                                     className="link link-light"
                                   >

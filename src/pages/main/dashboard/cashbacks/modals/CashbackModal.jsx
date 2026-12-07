@@ -21,6 +21,7 @@ const CashbackModal = ({ modal, closeModal, formData, isEdit }) => {
       serviceTypeId: null,
       type: { label: "Flat", value: "flat" },
       value: "",
+      cap: "0",
     },
   });
 
@@ -37,12 +38,14 @@ const CashbackModal = ({ modal, closeModal, formData, isEdit }) => {
           ? { label: formData.type === "percentage" ? "Percentage" : "Flat", value: formData.type }
           : { label: "Flat", value: "flat" },
         value: formData.value !== undefined && formData.value !== null ? formData.value : "",
+        cap: formData.cap !== undefined && formData.cap !== null ? formData.cap : 0,
       });
     } else {
       reset({
         serviceTypeId: null,
         type: { label: "Flat", value: "flat" },
         value: "",
+        cap: "0",
       });
     }
   }, [formData, isEdit, modal, reset]);
@@ -63,6 +66,7 @@ const CashbackModal = ({ modal, closeModal, formData, isEdit }) => {
     const payload = {
       type: data.type.value,
       value: Number(data.value),
+      cap: data.cap === "" || data.cap === undefined ? 0 : Math.max(0, Number(data.cap)),
     };
     if (data.serviceTypeId?.value) payload.serviceTypeId = data.serviceTypeId.value;
 
@@ -153,6 +157,21 @@ const CashbackModal = ({ modal, closeModal, formData, isEdit }) => {
                     {...register("value", { required: "Value is required" })}
                   />
                   {errors.value && <span className="invalid">{errors.value.message}</span>}
+                </div>
+              </Col>
+              <Col md="12">
+                <div className="form-group">
+                  <label className="form-label">Max Cap (₦)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    className="form-control"
+                    placeholder="0 = uncapped (e.g. 200)"
+                    {...register("cap", { min: { value: 0, message: "Cap must be 0 or higher" } })}
+                  />
+                  <small className="text-muted">Set 0 for uncapped, or enter max Naira cashback per transaction.</small>
+                  {errors.cap && <span className="invalid">{errors.cap.message}</span>}
                 </div>
               </Col>
               <Col size="12">

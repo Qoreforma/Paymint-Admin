@@ -625,6 +625,31 @@ export const useReviewInfluencerBonus = (userId) => {
   );
 };
 
+export const useReviewRegularMilestoneBonus = (userId) => {
+  const queryClient = useQueryClient();
+
+  return useMutation(
+    (payload) =>
+      toast.promise(
+        instance
+          .post(`${BACKEND_URLS.users}/${userId}/referrals/regular/review`, payload)
+          .then((res) => res.data),
+        {
+          loading: "Updating milestone review status...",
+          success: (res) => res?.message || "Referral milestone updated",
+          error: (err) =>
+            err?.response?.data?.message || "Failed to review referral milestone",
+        },
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["getSingleUser"]);
+        queryClient.invalidateQueries(["getAllUsers"]);
+      },
+    },
+  );
+};
+
 export const usePreviewInfluencerBatchRelease = (userId, enabled = false) => {
   return useQuery(
     ["previewInfluencerBatchRelease", userId],
