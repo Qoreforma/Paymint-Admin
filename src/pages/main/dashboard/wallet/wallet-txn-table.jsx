@@ -17,7 +17,6 @@ import {
 import {
   useGetWalletTransactionsOverview,
   useUpdateWalletDepositAmount,
-  useUpdateWithdrawalWalletStatus,
 } from "../../../../api/transactions";
 import {
   Block,
@@ -78,7 +77,6 @@ const WalletTxnTable = ({
   const endDate = searchParams.get("endDate") ?? "";
 
   const [editedId, setEditedId] = useState(null);
-  const [updatedStatus, setUpdatedStatus] = useState();
 
   const [showStatus, setShowStatus] = useState(false);
   const [statusToUpdate, setStatusToUpdate] = useState("");
@@ -91,7 +89,6 @@ const WalletTxnTable = ({
   );
 
   const { mutate: updateAmount } = useUpdateWalletDepositAmount(editedId);
-  const { mutate: updateStatus, isSuccess } = useUpdateWithdrawalWalletStatus(editedId, updatedStatus);
 
   const [formData, setFormData] = useState({});
   const [view, setView] = useState({
@@ -239,12 +236,6 @@ const WalletTxnTable = ({
   useEffect(() => {
     reset(formData);
   }, [formData, reset]);
-
-  useEffect(() => {
-    if (isSuccess) {
-      onFormCancel();
-    }
-  }, [isSuccess]);
 
   // console.log(formData);
 
@@ -881,8 +872,8 @@ const WalletTxnTable = ({
                           color="success"
                           size="md"
                           onClick={() => {
-                            setUpdatedStatus("approved");
-                            updateStatus();
+                            setStatusToUpdate("success");
+                            setShowStatus(true);
                           }}
                         >
                           Approve via Bank Transfer
@@ -895,26 +886,14 @@ const WalletTxnTable = ({
                           size="md"
                           type="button"
                           onClick={() => {
-                            setUpdatedStatus("declined");
-                            updateStatus();
+                            setStatusToUpdate("failed");
+                            setShowStatus(true);
                           }}
                         >
                           Decline
                         </Button>
                       </li>
 
-                      {/* <li>
-                          <Button
-                            color="primary"
-                            size="md"
-                            onClick={() => {
-                              setUpdatedStatus("approved");
-                              updateStatus();
-                            }}
-                          >
-                            Approve via Bank Transfer
-                          </Button>
-                        </li> */}
                     </>
                   ) : null}
                   {/* <li>
@@ -937,7 +916,13 @@ const WalletTxnTable = ({
       </Modal>
 
       <EditModal view={view} formData={formData} onFormSubmit={updateAmount} onFormCancel={onFormCancel} />
-      <UpdateStatusModal modal={showStatus} closeModal={setShowStatus} editedId={editedId} status={statusToUpdate} />
+      <UpdateStatusModal
+        modal={showStatus}
+        closeModal={setShowStatus}
+        editedId={editedId}
+        status={statusToUpdate}
+        onStatusUpdated={onFormCancel}
+      />
       <ReverseModal modal={showReverse} closeModal={setShowReverse} editedId={editedId} />
     </>
   );

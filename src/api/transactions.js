@@ -341,6 +341,7 @@ export const useUpdateTransaction = (defaultTransactionID, defaultStatus) => {
       onSuccess: () => {
         queryClient.invalidateQueries(["getAllTransaction"]);
         queryClient.invalidateQueries(["getWalletTransactions"]);
+        queryClient.invalidateQueries(["getWalletTransactionsOverview"]);
         queryClient.invalidateQueries(["getServiceTransactionsOverview"]);
       },
     },
@@ -400,36 +401,6 @@ export const useUpdateWalletDepositAmount = (transactionID) => {
       toast.promise(
         instance
           .post(`/wallet/transactions/${transactionID}`, data)
-          .then((res) => res.data)
-          .catch((err) => {
-            throw err.response.data;
-          }),
-        {
-          success: (data) => data.message,
-          loading: "Please wait...",
-          error: (error) => error.message,
-        },
-        {
-          style: {
-            minWidth: "180px",
-          },
-        },
-      ),
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries(["getWithdrawal"]);
-      },
-    },
-  );
-};
-
-export const useUpdateWithdrawalWalletStatus = (transactionID, status) => {
-  const queryClient = useQueryClient();
-  return useMutation(
-    (data) =>
-      toast.promise(
-        instance
-          .put(`/wallet/transactions/${transactionID}/action/${status}`, data)
           .then((res) => res.data)
           .catch((err) => {
             throw err.response.data;

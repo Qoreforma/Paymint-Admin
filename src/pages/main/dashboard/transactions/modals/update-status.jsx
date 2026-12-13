@@ -4,7 +4,7 @@ import { useUpdateTransaction, useSendTransactionOtp } from "../../../../../api/
 import { Button, Col, Icon, Row } from "../../../../../components/Component";
 import { toast } from "react-hot-toast";
 
-const UpdateStatusModal = ({ modal, closeModal, editedId, status }) => {
+const UpdateStatusModal = ({ modal, closeModal, editedId, status, onStatusUpdated }) => {
   const [step, setStep] = useState(1);
   const [otp, setOtp] = useState("");
   const [note, setNote] = useState("");
@@ -13,6 +13,7 @@ const UpdateStatusModal = ({ modal, closeModal, editedId, status }) => {
 
   const { mutate: sendOtp, isLoading: isSendingOtp } = useSendTransactionOtp(editedId);
   const { mutate: updateTransaction, isLoading: isUpdating } = useUpdateTransaction(editedId, status);
+  const isSuccessStatus = status === "success" || status === "successful";
 
   // Reset state when modal opens/closes
   useEffect(() => {
@@ -53,7 +54,7 @@ const UpdateStatusModal = ({ modal, closeModal, editedId, status }) => {
 
   const handleRequestOtp = (e) => {
     if (e) e.preventDefault();
-    const actionLabel = status === "successful" ? "approve" : status === "reversed" ? "reverse" : "reject";
+    const actionLabel = isSuccessStatus ? "approve" : status === "reversed" ? "reverse" : "reject";
     sendOtp(
       { transactionID: editedId, action: actionLabel, status },
       {
@@ -69,7 +70,7 @@ const UpdateStatusModal = ({ modal, closeModal, editedId, status }) => {
   const handleResendOtp = (e) => {
     if (e) e.preventDefault();
     if (!canResend || isSendingOtp) return;
-    const actionLabel = status === "successful" ? "approve" : status === "reversed" ? "reverse" : "reject";
+    const actionLabel = isSuccessStatus ? "approve" : status === "reversed" ? "reverse" : "reject";
     sendOtp(
       { transactionID: editedId, action: actionLabel, status },
       {
@@ -98,6 +99,9 @@ const UpdateStatusModal = ({ modal, closeModal, editedId, status }) => {
       {
         onSuccess: () => {
           handleClose();
+          if (typeof onStatusUpdated === "function") {
+            onStatusUpdated();
+          }
         },
       }
     );
@@ -124,7 +128,7 @@ const UpdateStatusModal = ({ modal, closeModal, editedId, status }) => {
                 <h5 className="title">Confirm Status Update</h5>
                 <p className="text-soft">
                   Are you sure you want to mark this transaction as{" "}
-                  <span className={`fw-bold text-${status === "successful" ? "success" : "danger"} text-uppercase`}>
+                  <span className={`fw-bold text-${isSuccessStatus ? "success" : "danger"} text-uppercase`}>
                     {status}
                   </span>
                   ?
@@ -240,7 +244,7 @@ const UpdateStatusModal = ({ modal, closeModal, editedId, status }) => {
                 <ul className="align-center flex-wrap flex-sm-nowrap gx-4 gy-2">
                   <li>
                     <Button
-                      color={status === "successful" ? "success" : "primary"}
+                      color={isSuccessStatus ? "success" : "primary"}
                       size="md"
                       type="submit"
                       disabled={isUpdating || otp.trim().length !== 6}
