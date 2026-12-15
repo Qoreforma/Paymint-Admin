@@ -184,19 +184,6 @@ const ProductDetailPage = () => {
                         <span>Details</span>
                       </a>
                     </li>
-                    <li className="nav-item">
-                      <a
-                        className="nav-link"
-                        href="#reviews"
-                        onClick={(ev) => {
-                          ev.preventDefault();
-                          navigate(`${import.meta.env.PUBLIC_URL}/products/product-reviews/${productId}`);
-                        }}
-                      >
-                        <Icon name="star"></Icon>
-                        <span>Reviews</span>
-                      </a>
-                    </li>
                   </ul>
 
                   <div className="card-inner">

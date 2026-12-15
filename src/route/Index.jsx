@@ -1,7 +1,6 @@
 import React from "react";
 import { Route } from "react-router-dom";
 
-import EcomOrder from "../pages/main/dashboard/order/Orders";
 import EcomProducts from "../pages/main/dashboard/product/ProductList";
 // import EcomSettings from "../pages/main/dashboard/settings/Settings";
 import EcomDashboard from "../pages/main/dashboard/index";
@@ -9,9 +8,9 @@ import ServiceComparison from "../pages/main/dashboard/analytics/ServiceComparis
 import CohortRetention from "../pages/main/dashboard/analytics/CohortRetention";
 import SignupTrends from "../pages/main/dashboard/analytics/SignupTrends";
 import UserActivity from "../pages/main/dashboard/analytics/UserActivity";
+import UserInsights from "../pages/main/dashboard/analytics/UserInsights";
 import TreasuryDashboard from "../pages/main/dashboard/treasury/TreasuryDashboard";
 import ProductDetailPage from "../pages/main/dashboard/product/ProductDetail";
-import EcomStores from "../pages/main/dashboard/stores/StoreList";
 
 import Error404Classic from "../pages/error/404-classic";
 import Error404Modern from "../pages/error/404-modern";
@@ -23,17 +22,9 @@ import Login from "../pages/auth/Login";
 
 import Layout from "../layout/Index";
 import LayoutNoSidebar from "../layout/Index-nosidebar";
-import OrderDetails from "../pages/main/dashboard/order/OrderDetails";
-import ProductReviewPage from "../pages/main/dashboard/product/ProductReview";
 
 import AdminList from "../pages/main/dashboard/admin/adminList";
-import BrandsPage from "../pages/main/dashboard/catelog/Brands";
-import CategoriesPage from "../pages/main/dashboard/catelog/CategoriesPage";
-import ColorsPage from "../pages/main/dashboard/catelog/Colors";
 import ProductTypePage from "../pages/main/dashboard/catelog/ProductType";
-import SubCategoriesPage from "../pages/main/dashboard/catelog/SubCategories";
-import CouponsPage from "../pages/main/dashboard/coupons/CouponsPage";
-import SingleOrders from "../pages/main/dashboard/order/SingleOrders";
 import PayoutPage from "../pages/main/dashboard/payouts/PayoutPage";
 import CreateRoles from "../pages/main/dashboard/roles/createRoles";
 import EditRoles from "../pages/main/dashboard/roles/editRoles";
@@ -41,7 +32,6 @@ import RolesList from "../pages/main/dashboard/roles/rolesList";
 import UserSecurityPage from "../pages/main/dashboard/settings/Security";
 import UserInfoPage from "../pages/main/dashboard/settings/UserInfo";
 import CacheManagementPage from "../pages/main/dashboard/settings/CacheManagement";
-import StoreDetailsPageTwo from "../pages/main/dashboard/stores";
 import UserDetailsPage from "../pages/main/dashboard/users/UserDetails";
 import UserList from "../pages/main/dashboard/users/UserList";
 import ProtectedRoute from "./ProtectedRoute";
@@ -107,7 +97,6 @@ import WalletDepositListPage from "../pages/main/dashboard/wallet/wallet-deposit
 import WalletTransferListPage from "../pages/main/dashboard/wallet/wallet-transfer";
 import WalletBonusListPage from "../pages/main/dashboard/wallet/wallet-bonus";
 import VerifiyOTP from "../pages/auth/2fa";
-import RestrictedEntityList from "../pages/main/dashboard/restricted-entities/restricted-list";
 import RelatedGiftCardListPage from "../pages/main/dashboard/giftcards/multiple";
 import ManualProductsPage from "../pages/main/dashboard/manual-products/products-page";
 import TradeBonusPage from "../pages/main/dashboard/settings/trade-bonus";
@@ -115,8 +104,6 @@ import GeneralRatesPage from "../pages/main/dashboard/settings/GeneralRates";
 import PhonePrefixPage from "../pages/main/dashboard/settings/PhonePrefix";
 import AirtimeEpinTransactionsPage from "../pages/main/dashboard/transactions/airtime-epin";
 import DataEpinTransactionsPage from "../pages/main/dashboard/transactions/data-epin";
-import ServiceProvidersApiDiscounts from "../pages/main/dashboard/service-providers/provider-api-discouts";
-import ServicesApiDiscounts from "../pages/main/dashboard/services/services-api-discounts";
 import DeviceAndIpPage from "../pages/main/dashboard/settings/DeviceAndIp";
 import EmailBannersPage from "../pages/main/dashboard/settings/EmailBanners";
 import AirtimeCashConfigPage from "../pages/main/dashboard/settings/AirtimeCashConfig";
@@ -136,28 +123,16 @@ const routes = (
           <Route path="cohorts" element={<CohortRetention />}></Route>
           <Route path="analytics/signup-trends" element={<SignupTrends />}></Route>
           <Route path="analytics/user-activity" element={<UserActivity />}></Route>
+          <Route path="analytics/user-insights" element={<UserInsights />}></Route>
           <Route path="treasury" element={<TreasuryDashboard />}></Route>
-          <Route path="orders">
-            <Route path="general" element={<EcomOrder />} />
-            <Route path="single" element={<SingleOrders />} />
-            <Route path="order-details/:orderId" element={<OrderDetails />} />
-          </Route>
           <Route path="products">
             <Route index element={<EcomProducts />} />
             <Route path="product-details/:productId" element={<ProductDetailPage />}></Route>
-            <Route path="product-reviews/:productId" element={<ProductReviewPage />}></Route>
           </Route>
-          <Route path="stores" element={<EcomStores />}></Route>
-          <Route path="store-details/:storeId" element={<StoreDetailsPageTwo />}></Route>
           <Route>
-            <Route path="categories" element={<CategoriesPage />}></Route>
-            <Route path="subcategory" element={<SubCategoriesPage />}></Route>
-            <Route path="brands" element={<BrandsPage />}></Route>
-            <Route path="colors" element={<ColorsPage />}></Route>
             <Route path="product-type" element={<ProductTypePage />}></Route>
           </Route>
           <Route path="payouts" element={<PayoutPage />}></Route>
-          <Route path="coupons" element={<CouponsPage />}></Route>
 
           <Route path="assets/all" element={<AllAssetPage />} />
           <Route path="assets/buy" element={<AssetListPage />} />
@@ -205,10 +180,7 @@ const routes = (
           <Route path="service-products/:providerId/:code/:type" element={<ServiceProvidersProducts />} />
           <Route path="manual-products" element={<ManualProductsPage />} />
 
-          <Route path="service-providers/api-discounts/:providerName" element={<ServiceProvidersApiDiscounts />} />
-
           <Route path="services" element={<ServicesPage />} />
-          <Route path="services/api/:serviceName" element={<ServicesApiDiscounts />} />
 
           <Route path="service-types" element={<ServicesTypes />} />
           <Route path="trades-info" element={<TradeSettings />} />
@@ -219,7 +191,6 @@ const routes = (
           <Route path="network-details/:networkId" element={<NetworkDetails />} />
           <Route path="crypto-assets" element={<CryptoAssetsPage />} />
           <Route path="crypto-currencies" element={<CryptoCurrenciesPage />} />
-          <Route path="restricted-entities" element={<RestrictedEntityList />} />
 
           <Route path="user-management" element={<UserList />}></Route>
           <Route path="kyc-verifications" element={<KycVerificationsPage />} />

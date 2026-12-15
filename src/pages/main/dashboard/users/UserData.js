@@ -47,6 +47,20 @@ export const userFilterOptions = [
       { label: "Include Deleted Users", value: "true" },
     ],
   },
+  {
+    name: "qualityFilter",
+    label: "Account Quality / Spam",
+    options: [
+      { label: "All Accounts", value: "" },
+      { label: "Real / Verified Users", value: "real" },
+      { label: "Spam / Unverified / Flagged", value: "spam_or_burner" },
+      { label: "Disposable / Temp Email", value: "disposable_email" },
+      { label: "Unverified Email", value: "unverified_email" },
+      { label: "Shared-Device Farm (3+)", value: "shared_device" },
+      { label: "Bot Username / Email Pattern", value: "bot_pattern" },
+      { label: "Flagged / Suspended / Fraud", value: "flagged" },
+    ],
+  },
 ];
 
 export const TransactionType = [

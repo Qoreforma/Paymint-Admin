@@ -28,31 +28,6 @@ export const useGetServices = (currentPage = 1, size = 100) => {
   );
 };
 
-export const useCreateServices = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation(
-    (values) => {
-      try {
-        const response = toast.promise(instance.post(BACKEND_URLS.providers, values), {
-          success: "Account created",
-          loading: "Please wait...",
-          error: (error) => error?.response?.data?.message || "Failed. Something happened.",
-        });
-        return response;
-      } catch (error) {
-        console.error(error);
-        Promise.reject(error);
-      }
-    },
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries(["Services"]);
-      },
-    }
-  );
-};
-
 export const useUpdateServiceLogo = (id) => {
   const queryClient = useQueryClient();
 
@@ -84,7 +59,7 @@ export const useUpdateServices = (id) => {
   return useMutation(
     (values) => {
       try {
-        const response = toast.promise(instance.post(BACKEND_URLS.service + `/${id}`, values), {
+        const response = toast.promise(instance.put(BACKEND_URLS.service + `/${id}`, values), {
           success: (data) => data.message || "Update Successful",
           loading: "Please wait...",
           error: (error) => error?.response?.data?.message || "Failed. Something happened.",
@@ -97,7 +72,7 @@ export const useUpdateServices = (id) => {
     },
     {
       onSuccess: () => {
-        queryClient.invalidateQueries(["Providers"]);
+        queryClient.invalidateQueries(["Services"]);
       },
     }
   );
@@ -122,31 +97,6 @@ export const useVerifyAccount = (formData, setFormData) => {
     {
       onSuccess: (data) => {
         setFormData({ ...formData, account_name: data?.data?.data?.account_name });
-      },
-    }
-  );
-};
-
-export const useDeleteServices = (id) => {
-  const queryClient = useQueryClient();
-
-  return useMutation(
-    () => {
-      try {
-        const response = toast.promise(instance.delete(BACKEND_URLS.service + `/${id}`), {
-          success: "Account deleted.",
-          loading: "Please wait...",
-          error: "Failed: an error occured.",
-        });
-        return response;
-      } catch (error) {
-        console.error(error);
-        Promise.reject(error);
-      }
-    },
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries(["Services"]);
       },
     }
   );

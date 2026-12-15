@@ -28,7 +28,6 @@ const ClassTable = ({ title = "All Zones", tableData, loading, itemsPerPage, cur
   //   const nairaValue = useRecoilValue(nairaState);
   // console.log(nairaValue);
 
-  // const { mutate } = useUpdateProductStatus(productId);
   // const { mutate: deleteProduct } = useDeleteProduct(productId);
 
   const [onSearchText, setSearchText] = useState("");

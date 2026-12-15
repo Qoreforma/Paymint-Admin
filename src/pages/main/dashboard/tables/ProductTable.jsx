@@ -2,7 +2,7 @@ import React, { useCallback, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Badge, DropdownItem, DropdownMenu, DropdownToggle, UncontrolledDropdown } from "reactstrap";
 import { useRecoilValue } from "recoil";
-import { useDeleteProduct, useUpdateProductStatus } from "../../../../api/product/products";
+import { useDeleteProduct } from "../../../../api/product/products";
 import { nairaState } from "../../../../atoms/nariaState";
 import {
   Button,
@@ -35,7 +35,6 @@ const ProductTable = ({ title = "All Products", tableData, loading, itemsPerPage
   const nairaValue = useRecoilValue(nairaState);
   // console.log(nairaValue);
 
-  const { mutate } = useUpdateProductStatus(productId);
   const { mutate: deleteProduct } = useDeleteProduct(productId);
 
   const [onSearch, setonSearch] = useState(false);
@@ -303,54 +302,6 @@ const ProductTable = ({ title = "All Products", tableData, loading, itemsPerPage
                                   <span>View Products</span>
                                 </DropdownItem>
                               </li>
-                              <li>
-                                <DropdownItem
-                                  tag="a"
-                                  href="#dropdown"
-                                  onClick={(ev) => {
-                                    ev.preventDefault();
-                                    navigate(`/products/product-reviews/${item?._id}`);
-
-                                    // deleteOrder(item.id);
-                                  }}
-                                >
-                                  <Icon name="star"></Icon>
-                                  <span>View Ratings</span>
-                                </DropdownItem>
-                              </li>
-                              {item?.adminAction !== "approved" ? (
-                                <li>
-                                  <DropdownItem
-                                    tag="a"
-                                    href="#dropdown"
-                                    onClick={(ev) => {
-                                      ev.preventDefault();
-                                      setProductId(item?._id);
-                                      mutate({ productId: item?._id, action: "approved" });
-                                    }}
-                                  >
-                                    <Icon name="thumbs-up"></Icon>
-                                    <span>Approve</span>
-                                  </DropdownItem>
-                                </li>
-                              ) : (
-                                <li>
-                                  <DropdownItem
-                                    tag="a"
-                                    href="#dropdown"
-                                    className="text-danger"
-                                    onClick={(ev) => {
-                                      ev.preventDefault();
-                                      setProductId(item?._id);
-                                      mutate({ productId: item?._id, action: "unapproved" });
-                                    }}
-                                  >
-                                    <Icon name="na"></Icon>
-                                    <span className="text-capitalize">Unapprove</span>
-                                  </DropdownItem>
-                                </li>
-                              )}
-
                               <li>
                                 <DropdownItem
                                   tag="a"

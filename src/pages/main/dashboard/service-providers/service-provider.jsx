@@ -1003,24 +1003,6 @@ const ServiceProviders = () => {
                                       </li>
 
 
-                                      <li>
-                                        <DropdownItem
-                                          tag="a"
-                                          href="#"
-                                          onClick={(ev) => {
-                                            ev.preventDefault();
-                                            ev.stopPropagation();
-                                            navigate(`/service-providers/api-discounts/${item.name}`, {
-                                              state: {
-                                                providerId: item?._id,
-                                              },
-                                            });
-                                          }}
-                                        >
-                                          <Icon name="percent"></Icon>
-                                          <span>View API Discounts</span>
-                                        </DropdownItem>
-                                      </li>
                                       {item?.hasSync && hasPermission("system.sync_providers") && (
                                         <>
                                           <li>

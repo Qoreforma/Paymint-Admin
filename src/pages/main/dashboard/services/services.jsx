@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useForm } from "react-hook-form";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import NoIcon from "../../../../images/no-image-icon.png";
 import {
   Badge,
@@ -38,7 +38,6 @@ import SortToolTip from "../tables/SortTooltip";
 import Search from "../tables/Search";
 import LoadingSpinner from "../../../components/spinner";
 import {
-  useDeleteServices,
   useGetServices,
   useToggleServices,
   useUpdateServiceLogo,
@@ -48,7 +47,6 @@ import EditServiceLogo from "./edit-logo";
 
 const Services = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
 
   const itemsPerPage = searchParams.get("limit") ?? 100;
   const currentPage = searchParams.get("page") ?? 1;
@@ -63,7 +61,6 @@ const Services = () => {
   const { mutate: updateService } = useUpdateServices(editId);
   const { mutate: addProvider } = useCreateProviders();
   const { mutate: updateStatus } = useToggleServices(editId);
-  const { mutate: deleteServices } = useDeleteServices(editId);
   // const { mutate: updateProvider } = useUpdateProviders(editId);
   // console.log(services);
 
@@ -430,21 +427,6 @@ const Services = () => {
                             </DataTableRow>
                             <DataTableRow className="tb-odr-action">
                               <div className="tb-odr-btns d-md-inline">
-                                <Button
-                                  color="secondary"
-                                  className="btn-sm d-none d-md-inline"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    navigate(`/services/api/${item.name}`, {
-                                      state: {
-                                        serviceId: item?._id,
-                                      },
-                                    });
-                                  }}
-                                  // disabled={!item?.active}
-                                >
-                                  View API Discounts
-                                </Button>
                                 <UncontrolledDropdown>
                                   <DropdownToggle tag="a" className="btn btn-trigger dropdown-toggle btn-icon me-n1">
                                     <Icon name="more-h"></Icon>
@@ -471,24 +453,6 @@ const Services = () => {
                                           href="#"
                                           onClick={(ev) => {
                                             ev.preventDefault();
-
-                                            navigate(`/services/api/${item.name}`, {
-                                              state: {
-                                                serviceId: item?._id,
-                                              },
-                                            });
-                                          }}
-                                        >
-                                          <Icon name="percent"></Icon>
-                                          <span>View API Discounts</span>
-                                        </DropdownItem>
-                                      </li>
-                                      <li>
-                                        <DropdownItem
-                                          tag="a"
-                                          href="#"
-                                          onClick={(ev) => {
-                                            ev.preventDefault();
                                             onEditClick(item._id);
                                             toggle("types");
                                           }}
@@ -498,20 +462,6 @@ const Services = () => {
                                         </DropdownItem>
                                       </li>
 
-                                      <li>
-                                        <DropdownItem
-                                          tag="a"
-                                          href="#"
-                                          onClick={(ev) => {
-                                            ev.preventDefault();
-                                            setEditedId(id);
-                                            deleteServices();
-                                          }}
-                                        >
-                                          <Icon name="trash"></Icon>
-                                          <span>Delete</span>
-                                        </DropdownItem>
-                                      </li>
                                     </ul>
                                   </DropdownMenu>
                                 </UncontrolledDropdown>

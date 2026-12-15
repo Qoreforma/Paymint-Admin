@@ -103,6 +103,7 @@ const UserList = () => {
   const bvnVerified = searchParams.get("bvnVerified") || "";
   const versionFilter = searchParams.get("versionFilter") || "";
   const includeDeleted = searchParams.get("includeDeleted") || "";
+  const qualityFilter = searchParams.get("qualityFilter") || "";
 
   const { isLoading, data: users } = useGetAllUsers(
     currentPage,
@@ -118,6 +119,7 @@ const UserList = () => {
     bvnVerified,
     versionFilter,
     includeDeleted,
+    qualityFilter,
   );
   const { isLoading: fetchingStat, data: userStat } = useGetUserStat(period, startDate, endDate);
   const { mutate: financeUser } = useFinanceUser(userId);
@@ -186,6 +188,19 @@ const UserList = () => {
       }
       next.delete("startDate");
       next.delete("endDate");
+      next.set("page", "1");
+      return next;
+    });
+  };
+
+  const handleQualityFilterChange = (val) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!val || val === "all") {
+        next.delete("qualityFilter");
+      } else {
+        next.set("qualityFilter", val);
+      }
       next.set("page", "1");
       return next;
     });
@@ -563,63 +578,143 @@ const UserList = () => {
         <Row className="g-3 mb-4 align-items-stretch">
           <Col lg={5}>
             <PreviewCard className="h-100">
-              <div className="card-inner h-100 d-flex flex-column justify-content-center" style={{ padding: "20px" }}>
-                <ul className="nk-tranx-statistics my-auto w-100">
-                  <li className="item">
-                    <Icon name="wallet" className="bg-primary-dim"></Icon>
-                    <div className="info">
-                      <div className="title">Total Wallet Balance</div>
-                      <div className="count">
+              <div className="card-inner h-100 d-flex flex-column justify-content-between" style={{ padding: "20px" }}>
+                <div className="d-flex align-items-center justify-content-between mb-2">
+                  <span className="text-uppercase text-muted fw-bold" style={{ fontSize: 11, letterSpacing: "0.4px" }}>
+                    Platform Wallet Balances Breakdown
+                  </span>
+                  <Badge color="primary" className="badge-dim">
+                    Combined: {formatter("NGN").format(userStat?.data?.walletBalances?.totalCombinedBalance || 0)}
+                  </Badge>
+                </div>
+                <div className="row g-2">
+                  <div className="col-6">
+                    <div className="p-2 rounded bg-light">
+                      <div className="text-muted" style={{ fontSize: 11 }}>Normal Balance</div>
+                      <div className="fw-bold text-dark" style={{ fontSize: 15 }}>
                         {formatter("NGN").format(userStat?.data?.walletBalances?.totalBalance || 0)}
                       </div>
                     </div>
-                  </li>
-                  <li className="item">
-                    <Icon name="users" className="bg-info-dim"></Icon>
-                    <div className="info">
-                      <div className="title">
-                        {activePeriodLabel !== "All Time" ? "New Users (" + activePeriodLabel + ")" : "Total Users"}
+                  </div>
+                  <div className="col-6">
+                    <div className="p-2 rounded bg-light">
+                      <div className="text-muted" style={{ fontSize: 11 }}>Cashback &amp; Bonus Balance</div>
+                      <div className="fw-bold text-success" style={{ fontSize: 15 }}>
+                        {formatter("NGN").format(userStat?.data?.walletBalances?.totalBonusBalance || 0)}
                       </div>
-                      <div className="count">{userStat?.data?.total?.toLocaleString() || 0}</div>
                     </div>
-                  </li>
-                </ul>
+                  </div>
+                  <div className="col-6">
+                    <div className="p-2 rounded bg-light">
+                      <div className="text-muted" style={{ fontSize: 11 }}>Spin Rewards Balance</div>
+                      <div className="fw-bold text-info" style={{ fontSize: 15 }}>
+                        {formatter("NGN").format(userStat?.data?.walletBalances?.totalRewardsBalance || 0)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-6">
+                    <div className="p-2 rounded bg-light">
+                      <div className="text-muted" style={{ fontSize: 11 }}>Locked / Commission</div>
+                      <div className="fw-bold text-warning" style={{ fontSize: 15 }}>
+                        {formatter("NGN").format(
+                          (userStat?.data?.walletBalances?.totalLockedReferralRewards || 0) +
+                            (userStat?.data?.walletBalances?.totalCommissionBalance || 0),
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </PreviewCard>
           </Col>
           <Col lg={7}>
             <PreviewCard className="h-100">
-              <div className="card-inner h-100 d-flex flex-column justify-content-center" style={{ padding: "20px" }}>
-                <ul className="nk-tranx-statistics my-auto w-100">
-                  <li className="item">
-                    <Icon name="check-circle" className="bg-success-dim"></Icon>
-                    <div className="info">
-                      <div className="title">Active</div>
-                      <div className="count">{userStat?.data?.byStatus?.active?.toLocaleString() || 0}</div>
+              <div className="card-inner h-100 d-flex flex-column justify-content-between" style={{ padding: "20px" }}>
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                  <span className="text-uppercase text-muted fw-bold" style={{ fontSize: 11, letterSpacing: "0.4px" }}>
+                    {activePeriodLabel !== "All Time" ? `User Breakdown (${activePeriodLabel})` : "User Quality & Spam Breakdown"}
+                  </span>
+                  <div className="d-flex align-items-center gap-2">
+                    <select
+                      className="form-select form-select-sm"
+                      style={{ width: "auto", fontSize: 12 }}
+                      value={qualityFilter || "all"}
+                      onChange={(e) => handleQualityFilterChange(e.target.value)}
+                      title="Filter users by quality or spam category"
+                    >
+                      <option value="all">All Quality ({userStat?.data?.total?.toLocaleString() || 0})</option>
+                      <option value="real">Real / Verified ({userStat?.data?.qualityBreakdown?.realUsers?.toLocaleString() || 0})</option>
+                      <option value="spam_or_burner">Spam / Unverified / Flagged ({userStat?.data?.qualityBreakdown?.spamOrSuspicious?.toLocaleString() || 0})</option>
+                      <option value="disposable_email">Disposable / 1-Time Mail ({userStat?.data?.qualityBreakdown?.disposableEmail?.toLocaleString() || 0})</option>
+                      <option value="unverified_email">Unverified Email ({userStat?.data?.qualityBreakdown?.unverifiedEmail?.toLocaleString() || 0})</option>
+                      <option value="shared_device">Shared-Device Clusters ({userStat?.data?.qualityBreakdown?.sharedDeviceCluster?.toLocaleString() || 0})</option>
+                      <option value="bot_pattern">Bot Pattern ({userStat?.data?.qualityBreakdown?.botPattern?.toLocaleString() || 0})</option>
+                      <option value="flagged">Flagged / Fraud / Suspended ({userStat?.data?.qualityBreakdown?.flaggedOrBanned?.toLocaleString() || 0})</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="row g-2">
+                  <div className="col-6 col-sm-3">
+                    <div
+                      className="p-2 rounded bg-light"
+                      style={{ cursor: "pointer" }}
+                      onClick={() => handleQualityFilterChange("all")}
+                    >
+                      <div className="text-muted" style={{ fontSize: 11 }}>Total Users</div>
+                      <div className="fw-bold text-dark" style={{ fontSize: 16 }}>
+                        {userStat?.data?.total?.toLocaleString() || 0}
+                      </div>
                     </div>
-                  </li>
-                  <li className="item">
-                    <Icon name="pause-circle" className="bg-warning-dim"></Icon>
-                    <div className="info">
-                      <div className="title">Inactive</div>
-                      <div className="count">{userStat?.data?.byStatus?.inactive?.toLocaleString() || 0}</div>
+                  </div>
+                  <div className="col-6 col-sm-3">
+                    <div
+                      className="p-2 rounded"
+                      style={{ background: "#ecfdf5", cursor: "pointer" }}
+                      onClick={() => handleQualityFilterChange("real")}
+                      title="Click to filter Real / Verified Users"
+                    >
+                      <div style={{ fontSize: 11, color: "#047857" }}>Real Users</div>
+                      <div className="fw-bold" style={{ fontSize: 16, color: "#059669" }}>
+                        {userStat?.data?.qualityBreakdown?.realUsers?.toLocaleString() || 0}
+                      </div>
                     </div>
-                  </li>
-                  <li className="item">
-                    <Icon name="cross" className="bg-danger-dim"></Icon>
-                    <div className="info">
-                      <div className="title">Fraudulent</div>
-                      <div className="count">{userStat?.data?.byStatus?.fraudulent?.toLocaleString() || 0}</div>
+                  </div>
+                  <div className="col-6 col-sm-3">
+                    <div
+                      className="p-2 rounded"
+                      style={{ background: "#fef2f2", cursor: "pointer" }}
+                      onClick={() => handleQualityFilterChange("disposable_email")}
+                      title="One-time / temporary email platforms — click to filter"
+                    >
+                      <div style={{ fontSize: 11, color: "#b91c1c" }}>Disposable / 1-Time Mail</div>
+                      <div className="fw-bold" style={{ fontSize: 16, color: "#dc2626" }}>
+                        {userStat?.data?.qualityBreakdown?.disposableEmail?.toLocaleString() || 0}
+                      </div>
                     </div>
-                  </li>
-                  <li className="item">
-                    <Icon name="shield-check" className="bg-info-dim"></Icon>
-                    <div className="info">
-                      <div className="title">BVN Verified</div>
-                      <div className="count">{userStat?.data?.bvnVerifiedCount?.toLocaleString() || 0}</div>
+                  </div>
+                  <div className="col-6 col-sm-3">
+                    <div
+                      className="p-2 rounded"
+                      style={{ background: "#fff7ed", cursor: "pointer" }}
+                      onClick={() => handleQualityFilterChange("spam_or_burner")}
+                      title="All spam, unverified, shared-device, or flagged accounts — click to filter"
+                    >
+                      <div style={{ fontSize: 11, color: "#c2410c" }}>Spam / Unverified / Risky</div>
+                      <div className="fw-bold" style={{ fontSize: 16, color: "#ea580c" }}>
+                        {userStat?.data?.qualityBreakdown?.spamOrSuspicious?.toLocaleString() || 0}
+                      </div>
                     </div>
-                  </li>
-                </ul>
+                  </div>
+                </div>
+                <div className="d-flex flex-wrap gap-3 mt-2 pt-2 border-top text-muted" style={{ fontSize: 12 }}>
+                  <span>Active: <b>{userStat?.data?.byStatus?.active?.toLocaleString() || 0}</b></span>
+                  <span>Inactive: <b>{userStat?.data?.byStatus?.inactive?.toLocaleString() || 0}</b></span>
+                  <span>Suspended: <b>{userStat?.data?.byStatus?.suspended?.toLocaleString() || 0}</b></span>
+                  <span className="text-danger">Fraud/Shadow: <b>{((userStat?.data?.byStatus?.fraudulent || 0) + (userStat?.data?.byStatus?.["shadow-banned"] || 0)).toLocaleString()}</b></span>
+                  <span>Unverified Email: <b>{userStat?.data?.qualityBreakdown?.unverifiedEmail?.toLocaleString() || 0}</b></span>
+                  <span>Shared Device: <b>{userStat?.data?.qualityBreakdown?.sharedDeviceCluster?.toLocaleString() || 0}</b></span>
+                  <span>BVN Verified: <b>{userStat?.data?.bvnVerifiedCount?.toLocaleString() || 0}</b></span>
+                </div>
               </div>
             </PreviewCard>
           </Col>

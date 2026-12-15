@@ -3,26 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { instance } from "./httpConfig";
 import axios from "axios";
 
-export const useGetShippingWeights = () => {
-  return useQuery(
-    ["ShippingWeights"],
-    async () => {
-      const request = instance
-        .get(BACKEND_URLS.auth.me + "valid-weights")
-        .then((res) => res?.data)
-        .catch((err) => {
-          throw err;
-        });
-      return request;
-    },
-    {
-      retry: 1,
-      refetchOnWindowFocus: false,
-      retryDelay: 3000,
-    }
-  );
-};
-
 // export const useGetAllCountries = () => {
 //   return useQuery(["countries"], async () => {
 //     try {
@@ -105,7 +85,8 @@ export const useGetProductCategories = () => {
 export const useGetBanks = () => {
   return useQuery(["banks"], async () => {
     try {
-      const response = await instance.get("/reference/banks");
+      const clientBaseURL = BACKEND_URLS.baseURL.replace(/\/admin\/?$/, "").replace(/\/$/, "");
+      const response = await axios.get(`${clientBaseURL}/reference/banks`);
       return response.data;
     } catch (e) {
       throw new Error(e);

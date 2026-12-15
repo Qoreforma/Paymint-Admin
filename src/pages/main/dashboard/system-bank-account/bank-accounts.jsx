@@ -32,12 +32,19 @@ const ReferralTermsPage = () => {
   const currentPage = searchParams.get("page") ?? 1;
   const search = searchParams.get("search") ?? "";
 
-  const [editId, setEditedId] = useState();
   // const { isLoading, data: faqs } = useGetFaqs();
   const { isLoading, data: accounts } = useGetSystemAccount(currentPage, itemsPerPage);
   const { mutate: addAccount, isLoading: creating } = useCreateSystemAccount();
-  const { mutate: deleteAccount } = useDeletesystemAccount(editId);
-  const { mutate: updateStatus } = useToggleSystemAccount(editId);
+  const { mutate: deleteAccount } = useDeletesystemAccount();
+  const { mutate: updateStatus } = useToggleSystemAccount();
+  const bankAccounts = (accounts?.data ?? []).map((account) => ({
+    ...account,
+    bank_code: account.bankCode,
+    account_name: account.accountName,
+    account_number: account.accountNumber,
+    bank_name: account.bank?.bankName,
+    status: account.isActive ? "active" : "inactive",
+  }));
 
   // console.log(accounts);
 
@@ -85,9 +92,9 @@ const ReferralTermsPage = () => {
   const onFormSubmit = (form) => {
     // console.log(form);
     let submittedData = {
-      bank_id: form.bank_code,
-      account_name: form.account_name,
-      account_number: form.account_number,
+      bankCode: form.bank_code,
+      accountName: form.account_name,
+      accountNumber: form.account_number,
     };
     if (formData.account_name) {
       addAccount(submittedData);
@@ -95,8 +102,8 @@ const ReferralTermsPage = () => {
       resetForm();
     } else {
       verify({
-        bank_id: form.bank_code,
-        account_number: form.account_number,
+        bankCode: form.bank_code,
+        accountNumber: form.account_number,
       });
     }
   };
@@ -104,19 +111,18 @@ const ReferralTermsPage = () => {
   // function that loads the want to editted data
   const onEditClick = (id) => {
     accounts?.data?.forEach((item) => {
-      if (item.id === id) {
+      if (item._id === id) {
         setFormData({
-          bank_name: item.bank_name,
-          bank_code: item.bank_code,
-          account_name: item.account_name,
-          account_number: item.account_number,
+          bank_name: item.bank?.bankName,
+          bank_code: item.bankCode,
+          account_name: item.accountName,
+          account_number: item.accountNumber,
           type: item.type,
-          status: item.status,
-          created_at: item.created_at,
+          status: item.isActive ? "active" : "inactive",
+          created_at: item.createdAt,
         });
       }
     });
-    setEditedId(id);
   };
 
   useEffect(() => {
@@ -165,12 +171,11 @@ const ReferralTermsPage = () => {
                   href="#"
                   onClick={(ev) => {
                     ev.preventDefault();
-                    onEditClick(id);
-                    updateStatus();
+                    updateStatus({ id, isActive: status ? "inactive" : "active" });
                   }}
                 >
-                  <Icon name={status === "active" ? "cross" : "check"}></Icon>
-                  <span>{status === "active" ? "Deactivate" : "Activate"}</span>
+                  <Icon name={status ? "cross" : "check"}></Icon>
+                  <span>{status ? "Deactivate" : "Activate"}</span>
                 </DropdownItem>
               </li>
               <li>
@@ -179,8 +184,7 @@ const ReferralTermsPage = () => {
                   href="#"
                   onClick={(ev) => {
                     ev.preventDefault();
-                    setEditedId(id);
-                    deleteAccount();
+                    deleteAccount(id);
                   }}
                 >
                   <Icon name="trash"></Icon>
@@ -232,8 +236,8 @@ const ReferralTermsPage = () => {
         <Block>
           <FaqTable
             faqTitle="Accounts"
-            defaultData={accounts?.data}
-            data={accounts?.data}
+            defaultData={bankAccounts}
+            data={bankAccounts}
             headers={["Bank Code", "Account Name", "Account Number", "Bank", "Status"]}
             dataKeys={["bank_code", "account_name", "account_number", "bank_name", "status"]}
             modelOpen={setView}

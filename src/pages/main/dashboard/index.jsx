@@ -355,7 +355,7 @@ const Dashboard = () => {
 
                 <div>
                   <h5 className="mb-3">Wallet Balances & User Base</h5>
-                  <WalletBalances data={data?.wallet_balance} />
+                  <WalletBalances data={data?.wallet_balance} userStats={data?.users} />
                 </div>
 
                 <div>

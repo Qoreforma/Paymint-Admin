@@ -35,6 +35,12 @@ export const useGetCohortAnalytics = (filters = {}) => {
       if (filters.weeks) params.append("weeks", filters.weeks);
       if (filters.months) params.append("months", filters.months);
       if (filters.userType) params.append("userType", filters.userType);
+      if (filters.userQuality && filters.userQuality !== "all") {
+        params.append("userQuality", filters.userQuality);
+      }
+      if (filters.usageSegment && filters.usageSegment !== "all") {
+        params.append("usageSegment", filters.usageSegment);
+      }
       if (filters.channel) params.append("channel", filters.channel);
       if (filters.refresh) params.append("refresh", "true");
 
@@ -61,6 +67,15 @@ export const useGetSignupTrends = (filters = {}) => {
       if (filters.endDate) params.append("endDate", filters.endDate);
       if (filters.compare) params.append("compare", "true");
       if (filters.userType) params.append("userType", filters.userType);
+      if (filters.userQuality && filters.userQuality !== "all") {
+        params.append("userQuality", filters.userQuality);
+      }
+      if (filters.usageSegment && filters.usageSegment !== "all") {
+        params.append("usageSegment", filters.usageSegment);
+      }
+      if (filters.channel && filters.channel !== "all") {
+        params.append("channel", filters.channel);
+      }
       if (filters.refresh) params.append("refresh", "true");
 
       const queryString = params.toString();
@@ -85,6 +100,15 @@ export const useGetUserActivity = (filters = {}) => {
       if (filters.endDate) params.append("endDate", filters.endDate);
       if (filters.transacted) params.append("transacted", filters.transacted);
       if (filters.activityStatus) params.append("activityStatus", filters.activityStatus);
+      if (filters.userQuality && filters.userQuality !== "all") {
+        params.append("userQuality", filters.userQuality);
+      }
+      if (filters.usageSegment && filters.usageSegment !== "all") {
+        params.append("usageSegment", filters.usageSegment);
+      }
+      if (filters.channel && filters.channel !== "all") {
+        params.append("channel", filters.channel);
+      }
       if (filters.search) params.append("search", filters.search);
       if (filters.page) params.append("page", String(filters.page));
       if (filters.limit) params.append("limit", String(filters.limit));
@@ -110,6 +134,15 @@ export const exportUserActivityApi = async (filters = {}) => {
   if (filters.endDate) params.append("endDate", filters.endDate);
   if (filters.transacted) params.append("transacted", filters.transacted);
   if (filters.activityStatus) params.append("activityStatus", filters.activityStatus);
+  if (filters.userQuality && filters.userQuality !== "all") {
+    params.append("userQuality", filters.userQuality);
+  }
+  if (filters.usageSegment && filters.usageSegment !== "all") {
+    params.append("usageSegment", filters.usageSegment);
+  }
+  if (filters.channel && filters.channel !== "all") {
+    params.append("channel", filters.channel);
+  }
   if (filters.search) params.append("search", filters.search);
   if (filters.sort) params.append("sort", filters.sort);
 
@@ -117,6 +150,37 @@ export const exportUserActivityApi = async (filters = {}) => {
   const endpoint = `${BACKEND_URLS.analytics}/user-activity/export${queryString ? `?${queryString}` : ""}`;
   const res = await requests.get(endpoint);
   return res?.data?.data || [];
+};
+
+export const useGetUserInsights = (filters = {}) => {
+  return useQuery(
+    ["user-insights", filters],
+    async () => {
+      const params = new URLSearchParams();
+      if (filters.startDate) params.append("startDate", filters.startDate);
+      if (filters.endDate) params.append("endDate", filters.endDate);
+      if (filters.channel && filters.channel !== "all") {
+        params.append("channel", filters.channel);
+      }
+      if (filters.userQuality && filters.userQuality !== "all") {
+        params.append("userQuality", filters.userQuality);
+      }
+      if (filters.usageSegment && filters.usageSegment !== "all") {
+        params.append("usageSegment", filters.usageSegment);
+      }
+      if (filters.refresh) params.append("refresh", "true");
+
+      const queryString = params.toString();
+      const endpoint = `${BACKEND_URLS.analytics}/user-insights${queryString ? `?${queryString}` : ""}`;
+
+      const res = await requests.get(endpoint);
+      return res;
+    },
+    {
+      keepPreviousData: true,
+      refetchOnWindowFocus: false,
+    }
+  );
 };
 
 

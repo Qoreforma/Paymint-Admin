@@ -17,6 +17,7 @@ export const useGetAllUsers = (
   bvnVerified = "",
   versionFilter = "",
   includeDeleted = "",
+  qualityFilter = "",
 ) => {
   const params = new URLSearchParams();
   if (currentPage) params.append("page", currentPage);
@@ -32,6 +33,7 @@ export const useGetAllUsers = (
   if (bvnVerified) params.append("bvnVerified", bvnVerified);
   if (versionFilter) params.append("versionFilter", versionFilter);
   if (includeDeleted) params.append("includeDeleted", includeDeleted);
+  if (qualityFilter) params.append("qualityFilter", qualityFilter);
 
   const queryString = params.toString();
 
@@ -51,6 +53,7 @@ export const useGetAllUsers = (
       bvnVerified,
       versionFilter,
       includeDeleted,
+      qualityFilter,
     ],
     async () => {
       const request = await instance

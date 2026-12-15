@@ -48,6 +48,31 @@ const GRANULARITY_OPTIONS = [
   { label: "Monthly", value: "month" },
 ];
 
+const QUALITY_OPTIONS = [
+  { label: "All Quality", value: "all" },
+  { label: "Real Users Only", value: "real" },
+  { label: "Unverified / Flagged", value: "non_real" },
+];
+
+const SEGMENT_OPTIONS = [
+  { label: "All Usage Segments", value: "all" },
+  { label: "Any Bill Payment", value: "any_bill_payment" },
+  { label: "Bill Payment Only", value: "bill_payment_only" },
+  { label: "Any Fintech / Banking", value: "any_fintech" },
+  { label: "Fintech / Banking Only", value: "fintech_only" },
+  { label: "Hybrid (Bill + Fintech)", value: "hybrid" },
+  { label: "Trading (Crypto / Giftcard)", value: "trading" },
+  { label: "App-Only (No Txns)", value: "app_only" },
+  { label: "Never Used App", value: "never_used" },
+];
+
+const CHANNEL_OPTIONS = [
+  { label: "All Channels", value: "all" },
+  { label: "Android", value: "android" },
+  { label: "iOS", value: "ios" },
+  { label: "Web", value: "web" },
+];
+
 const SignupTrends = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -56,12 +81,14 @@ const SignupTrends = () => {
   const startDate = searchParams.get("startDate") || "";
   const endDate = searchParams.get("endDate") || "";
   const compare = searchParams.get("compare") === "true";
+  const userQuality = searchParams.get("userQuality") || "all";
+  const usageSegment = searchParams.get("usageSegment") || "all";
+  const channel = searchParams.get("channel") || "all";
 
   // Local UI state
   const [chartType, setChartType] = useState("line"); // "line" | "bar"
   const [isExporting, setIsExporting] = useState(false);
 
-  // Helper to format ISO date string to Lagos YYYY-MM-DD
   const formatLagosDate = (date) => {
     return new Intl.DateTimeFormat("en-CA", {
       timeZone: "Africa/Lagos",
@@ -71,7 +98,6 @@ const SignupTrends = () => {
     }).format(date);
   };
 
-  // Quick preset period change
   const handlePresetChange = (presetValue) => {
     const selected = PRESET_OPTIONS.find((p) => p.value === presetValue);
     if (!selected) return;
@@ -95,7 +121,7 @@ const SignupTrends = () => {
   const updateParam = (key, value) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      if (value === undefined || value === null || value === "") {
+      if (value === undefined || value === null || value === "" || value === "all") {
         next.delete(key);
       } else {
         next.set(key, String(value));
@@ -104,44 +130,72 @@ const SignupTrends = () => {
     });
   };
 
-  // Fetch signup trends data
   const { data: response, isLoading, isFetching, refetch } = useGetSignupTrends({
     granularity,
     startDate,
     endDate,
     compare,
+    userQuality,
+    usageSegment,
+    channel,
   });
 
   const trendsData = response?.data?.data || null;
+  const breakdownSeries = trendsData?.breakdownSeries || trendsData?.series || [];
 
-  // Build Chart Data
   const chartConfig = useMemo(() => {
-    if (!trendsData || !trendsData.series) {
+    if (!trendsData || !breakdownSeries.length) {
       return { labels: [], datasets: [] };
     }
 
-    const labels = trendsData.series.map((item) => item.label);
-    const currentCounts = trendsData.series.map((item) => item.count);
+    const labels = breakdownSeries.map((item) => item.label);
+    const currentCounts = breakdownSeries.map((item) => item.count);
+    const realCounts = breakdownSeries.map((item) => item.realUsers ?? 0);
+    const activeCounts = breakdownSeries.map((item) => item.activeUsers ?? 0);
 
     const datasets = [
       {
-        label: compare ? "Current Period" : "New Signups",
+        label: compare ? "Current Period (Total)" : "Total Signups",
         data: currentCounts,
         borderColor: "#007bff",
-        backgroundColor: chartType === "bar" ? "#007bff" : "rgba(0, 123, 255, 0.12)",
+        backgroundColor: chartType === "bar" ? "#007bff" : "rgba(0, 123, 255, 0.10)",
         borderWidth: 2,
         tension: 0.35,
         fill: chartType === "line",
         pointBackgroundColor: "#007bff",
-        pointRadius: trendsData.series.length > 45 ? 1 : 4,
+        pointRadius: breakdownSeries.length > 45 ? 1 : 4,
         pointHoverRadius: 6,
+      },
+      {
+        label: "Real / Verified Users",
+        data: realCounts,
+        borderColor: "#10b981",
+        backgroundColor: chartType === "bar" ? "#10b981" : "rgba(16, 185, 129, 0.08)",
+        borderWidth: 2,
+        tension: 0.35,
+        fill: false,
+        pointBackgroundColor: "#10b981",
+        pointRadius: breakdownSeries.length > 45 ? 1 : 3,
+        pointHoverRadius: 5,
+      },
+      {
+        label: "Active in App",
+        data: activeCounts,
+        borderColor: "#8b5cf6",
+        backgroundColor: chartType === "bar" ? "#8b5cf6" : "rgba(139, 92, 246, 0.08)",
+        borderWidth: 2,
+        tension: 0.35,
+        fill: false,
+        pointBackgroundColor: "#8b5cf6",
+        pointRadius: breakdownSeries.length > 45 ? 1 : 3,
+        pointHoverRadius: 5,
       },
     ];
 
     if (compare && trendsData.comparison?.series) {
       const prevCounts = trendsData.comparison.series.map((item) => item.count);
       datasets.push({
-        label: "Previous Period",
+        label: "Previous Period (Total)",
         data: prevCounts,
         borderColor: "#94a3b8",
         backgroundColor: chartType === "bar" ? "#cbd5e1" : "rgba(148, 163, 184, 0.1)",
@@ -156,7 +210,7 @@ const SignupTrends = () => {
     }
 
     return { labels, datasets };
-  }, [trendsData, compare, chartType]);
+  }, [trendsData, breakdownSeries, compare, chartType]);
 
   const chartOptions = {
     responsive: true,
@@ -211,20 +265,29 @@ const SignupTrends = () => {
     },
   };
 
-  // Export strictly anonymized aggregated signup data (Zero PII)
   const handleExport = (exportFormat = "csv") => {
-    if (!trendsData || !trendsData.series?.length) return;
+    if (!trendsData || !breakdownSeries.length) return;
     setIsExporting(true);
 
     try {
       const fileName = `paymint-signup-trends-${granularity}-${trendsData.startDate}-to-${trendsData.endDate}`;
       const pairedList = trendsData.comparison?.paired || [];
 
-      const exportRows = trendsData.series.map((item, idx) => {
+      const exportRows = breakdownSeries.map((item, idx) => {
         const row = {
           date: item.date,
           label: item.label,
           new_users: item.count,
+          real_users: item.realUsers ?? 0,
+          real_rate_pct: item.realRate ?? 0,
+          active_users: item.activeUsers ?? 0,
+          active_rate_pct: item.activeRate ?? 0,
+          transacted_users: item.transactedUsers ?? 0,
+          transacted_rate_pct: item.transactedRate ?? 0,
+          bill_payment_users: item.billPaymentUsers ?? 0,
+          fintech_users: item.fintechUsers ?? 0,
+          hybrid_users: item.hybridUsers ?? 0,
+          app_only_users: item.appOnlyUsers ?? 0,
           cumulative_users: item.cumulative,
         };
 
@@ -254,6 +317,21 @@ const SignupTrends = () => {
     peakCount: 0,
   };
 
+  const qSummary = trendsData?.qualitySummary || {
+    totalSignups: summary.currentTotal,
+    realUsers: 0,
+    nonRealUsers: 0,
+    realUserRate: 0,
+    activeUsers: 0,
+    activeRate: 0,
+    transactedUsers: 0,
+    transactedRate: 0,
+    billPaymentUsers: 0,
+    fintechUsers: 0,
+    hybridUsers: 0,
+    appOnlyUsers: 0,
+  };
+
   const currentPreset = searchParams.get("preset") || (!startDate && !endDate ? "30d" : "");
 
   return (
@@ -265,11 +343,11 @@ const SignupTrends = () => {
         <div className="sut-header-block">
           <div>
             <div className="d-flex align-items-center gap-2 mb-1">
-              <h2 className="sut-title mb-0">Signup Trends Analytics</h2>
-              <AnalyticsFetchingPill isFetching={isFetching} label="Crunching signup intake..." />
+              <h2 className="sut-title mb-0">Signup Trends & User Quality</h2>
+              <AnalyticsFetchingPill isFetching={isFetching} label="Crunching signup quality..." />
             </div>
             <p className="sut-subtitle">
-              Acquisition metrics, period-over-period comparison, and zero-gap intake trends in Africa/Lagos (WAT, UTC+1).
+              Track total signups vs. real verified users, active app users, and Bill-Pay vs. Fintech usage in Africa/Lagos (WAT, UTC+1).
             </p>
           </div>
           <div className="sut-actions">
@@ -286,7 +364,7 @@ const SignupTrends = () => {
               type="button"
               className="sut-btn sut-btn-export"
               onClick={() => handleExport("csv")}
-              disabled={isExporting || isLoading || isFetching || !trendsData?.series?.length}
+              disabled={isExporting || isLoading || isFetching || !breakdownSeries.length}
               title="Export Signup Intake Data as CSV (Zero PII)"
             >
               <Icon name="download-cloud" />
@@ -296,7 +374,7 @@ const SignupTrends = () => {
               type="button"
               className="sut-btn sut-btn-export-excel"
               onClick={() => handleExport("xls")}
-              disabled={isExporting || isLoading || isFetching || !trendsData?.series?.length}
+              disabled={isExporting || isLoading || isFetching || !breakdownSeries.length}
               title="Export Signup Intake Data as Excel"
             >
               <Icon name="file-excel" />
@@ -317,49 +395,62 @@ const SignupTrends = () => {
             <span className="sut-kpi-subtext">
               {compare && summary.growthRate !== undefined ? (
                 <span className={summary.growthRate >= 0 ? "sut-badge-positive" : "sut-badge-negative"}>
-                  {summary.growthRate >= 0 ? `+${summary.growthRate}%` : `${summary.growthRate}%`} vs prior period
+                  {summary.growthRate >= 0 ? `+${summary.growthRate}%` : `${summary.growthRate}%`} vs prior
                 </span>
               ) : (
-                `In selected ${granularity} timeframe`
+                `Avg ${summary.dailyAverage}/day · Peak ${summary.peakCount}`
               )}
             </span>
           </div>
 
           <div className="sut-kpi-card">
             <div className="sut-kpi-header">
-              <span className="sut-kpi-label">Average Inflow</span>
-              <div className="sut-kpi-icon-badge sut-kpi-icon-success">⚡</div>
+              <span className="sut-kpi-label">Real / Verified Users</span>
+              <div className="sut-kpi-icon-badge sut-kpi-icon-success">✅</div>
             </div>
-            <h3 className="sut-kpi-value">{summary.dailyAverage.toLocaleString()}</h3>
-            <span className="sut-kpi-subtext">Avg signups per calendar day</span>
-          </div>
-
-          <div className="sut-kpi-card">
-            <div className="sut-kpi-header">
-              <span className="sut-kpi-label">Peak Acquisition Day</span>
-              <div className="sut-kpi-icon-badge sut-kpi-icon-warning">🚀</div>
-            </div>
-            <h3 className="sut-kpi-value">{summary.peakCount.toLocaleString()}</h3>
+            <h3 className="sut-kpi-value" style={{ color: "#059669" }}>
+              {qSummary.realUsers.toLocaleString()}
+              <span style={{ fontSize: "14px", fontWeight: 600, marginLeft: "6px", color: "#10b981" }}>
+                ({qSummary.realUserRate}%)
+              </span>
+            </h3>
             <span className="sut-kpi-subtext">
-              {summary.peakDate ? `Highest on ${summary.peakDate}` : "No signups recorded"}
+              {qSummary.nonRealUsers.toLocaleString()} unverified / flagged / burner
             </span>
           </div>
 
           <div className="sut-kpi-card">
             <div className="sut-kpi-header">
-              <span className="sut-kpi-label">Timezone & Range</span>
-              <div className="sut-kpi-icon-badge sut-kpi-icon-info">🕒</div>
+              <span className="sut-kpi-label">Active in App</span>
+              <div className="sut-kpi-icon-badge sut-kpi-icon-info">⚡</div>
             </div>
-            <h3 className="sut-kpi-value" style={{ fontSize: "16px", paddingTop: "4px" }}>
-              {trendsData ? `${trendsData.startDate} → ${trendsData.endDate}` : "Africa/Lagos"}
+            <h3 className="sut-kpi-value" style={{ color: "#6d28d9" }}>
+              {qSummary.activeUsers.toLocaleString()}
+              <span style={{ fontSize: "14px", fontWeight: 600, marginLeft: "6px", color: "#8b5cf6" }}>
+                ({qSummary.activeRate}%)
+              </span>
             </h3>
-            <span className="sut-kpi-subtext">WAT (UTC+1) Day Boundaries</span>
+            <span className="sut-kpi-subtext">
+              {qSummary.appOnlyUsers.toLocaleString()} browsing / app-only · {qSummary.transactedUsers.toLocaleString()} transacted ({qSummary.transactedRate}%)
+            </span>
+          </div>
+
+          <div className="sut-kpi-card">
+            <div className="sut-kpi-header">
+              <span className="sut-kpi-label">Bill Pay vs. Fintech</span>
+              <div className="sut-kpi-icon-badge sut-kpi-icon-warning">💳</div>
+            </div>
+            <h3 className="sut-kpi-value" style={{ fontSize: "18px", paddingTop: "2px" }}>
+              {qSummary.billPaymentUsers.toLocaleString()} Bill · {qSummary.fintechUsers.toLocaleString()} Fintech
+            </h3>
+            <span className="sut-kpi-subtext">
+              {qSummary.hybridUsers.toLocaleString()} Hybrid (both) · {trendsData ? `${trendsData.startDate} → ${trendsData.endDate}` : "WAT"}
+            </span>
           </div>
         </div>
 
         {/* Controls & Filter Toolbar */}
         <div className="sut-toolbar-card">
-          {/* Left: Preset Buttons & Date Filter */}
           <div className="sut-control-group">
             <div className="sut-segmented">
               {PRESET_OPTIONS.map((opt) => (
@@ -378,9 +469,52 @@ const SignupTrends = () => {
             <DateRangeFilter />
           </div>
 
-          {/* Right: Granularity, Chart Type, Compare Toggle */}
-          <div className="sut-control-group">
-            {/* Granularity Switcher */}
+          <div className="sut-control-group" style={{ flexWrap: "wrap" }}>
+            <select
+              className="form-select form-select-sm"
+              style={{ width: "auto", minWidth: "145px" }}
+              value={userQuality}
+              onChange={(e) => updateParam("userQuality", e.target.value)}
+              disabled={isFetching}
+              title="Filter by user quality"
+            >
+              {QUALITY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="form-select form-select-sm"
+              style={{ width: "auto", minWidth: "175px" }}
+              value={usageSegment}
+              onChange={(e) => updateParam("usageSegment", e.target.value)}
+              disabled={isFetching}
+              title="Filter by how users use Paymint"
+            >
+              {SEGMENT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="form-select form-select-sm"
+              style={{ width: "auto", minWidth: "125px" }}
+              value={channel}
+              onChange={(e) => updateParam("channel", e.target.value)}
+              disabled={isFetching}
+              title="Filter by signup channel"
+            >
+              {CHANNEL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
             <div className="sut-segmented">
               {GRANULARITY_OPTIONS.map((opt) => (
                 <button
@@ -395,7 +529,6 @@ const SignupTrends = () => {
               ))}
             </div>
 
-            {/* Chart Type Toggle */}
             <div className="sut-segmented">
               <button
                 type="button"
@@ -415,7 +548,6 @@ const SignupTrends = () => {
               </button>
             </div>
 
-            {/* Compare Previous Period Toggle */}
             <button
               type="button"
               className={`sut-toggle-compare ${compare ? "active" : ""}`}
@@ -423,7 +555,7 @@ const SignupTrends = () => {
               disabled={isFetching}
               title="Compare with prior period of equal length"
             >
-              <span>{compare ? "☑ Comparing Prior Period" : "☐ Compare Prior Period"}</span>
+              <span>{compare ? "☑ Comparing Prior" : "☐ Compare Prior"}</span>
             </button>
           </div>
         </div>
@@ -433,16 +565,16 @@ const SignupTrends = () => {
           <AnalyticsCardOverlay isFetching={isFetching && !isLoading} message="Updating intake curves..." />
           <div className="sut-card-header">
             <div>
-              <h5 className="sut-card-title">New Users Intake Velocity</h5>
+              <h5 className="sut-card-title">Signup Intake vs. Real & Active Users</h5>
               <p className="sut-card-subtitle">
                 {compare
                   ? `Blue: ${trendsData?.startDate} to ${trendsData?.endDate} | Gray dashed: ${trendsData?.comparison?.previousStartDate} to ${trendsData?.comparison?.previousEndDate}`
-                  : `Zero-filled ${granularity} signups from ${trendsData?.startDate || "start"} to ${trendsData?.endDate || "end"}`}
+                  : `Showing total signups alongside real verified users and active app users (${granularity})`}
               </p>
             </div>
             <div className="d-flex align-items-center gap-2">
               <span className="badge badge-dim badge-outline-primary">
-                {trendsData?.series?.length || 0} {granularity} buckets
+                {breakdownSeries.length} {granularity} buckets
               </span>
             </div>
           </div>
@@ -451,12 +583,12 @@ const SignupTrends = () => {
               <div style={{ padding: "80px 0", textAlign: "center" }}>
                 <LoadingSpinner />
                 <p style={{ marginTop: "12px", color: "#64748b", fontSize: "13px" }}>
-                  Calculating signup intake curves...
+                  Calculating signup quality & intake curves...
                 </p>
               </div>
             ) : chartConfig.labels.length === 0 ? (
               <div style={{ padding: "80px 0", textAlign: "center", color: "#64748b" }}>
-                <p>No user signups found for this date range.</p>
+                <p>No user signups found for this date range and filter combination.</p>
               </div>
             ) : chartType === "line" ? (
               <Line data={chartConfig} options={chartOptions} />
@@ -471,9 +603,9 @@ const SignupTrends = () => {
           <AnalyticsCardOverlay isFetching={isFetching && !isLoading} message="Updating intake breakdown..." />
           <div className="sut-card-header">
             <div>
-              <h5 className="sut-card-title">Detailed Intake Breakdown Table</h5>
+              <h5 className="sut-card-title">Detailed Intake & Quality Breakdown Table</h5>
               <p className="sut-card-subtitle">
-                Chronological breakdown of signups and cumulative growth across Lagos calendar intervals.
+                Per-interval signups, real verified count, active app users, and Bill Payment vs. Fintech split.
               </p>
             </div>
             <div>
@@ -481,7 +613,7 @@ const SignupTrends = () => {
                 type="button"
                 className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1"
                 onClick={() => handleExport("csv")}
-                disabled={!trendsData?.series?.length}
+                disabled={!breakdownSeries.length}
               >
                 <Icon name="download-cloud" />
                 <span>Export CSV Table</span>
@@ -494,12 +626,17 @@ const SignupTrends = () => {
                 <tr>
                   <th>Interval / Date</th>
                   <th>New Users</th>
+                  <th>Real Users</th>
+                  <th>Active in App</th>
+                  <th>Transacted</th>
+                  <th>Bill Pay</th>
+                  <th>Fintech</th>
+                  <th>Hybrid</th>
                   <th>Cumulative</th>
-                  <th>% of Period</th>
                   {compare && (
                     <>
                       <th>Prior Period</th>
-                      <th>Difference</th>
+                      <th>Diff</th>
                       <th>Growth (%)</th>
                     </>
                   )}
@@ -508,20 +645,19 @@ const SignupTrends = () => {
               <tbody>
                 {isLoading ? (
                   <tr>
-                    <td colSpan={compare ? 7 : 4} style={{ textAlign: "center", padding: "40px" }}>
+                    <td colSpan={compare ? 12 : 9} style={{ textAlign: "center", padding: "40px" }}>
                       <LoadingSpinner />
                     </td>
                   </tr>
-                ) : !trendsData || trendsData.series.length === 0 ? (
+                ) : !trendsData || breakdownSeries.length === 0 ? (
                   <tr>
-                    <td colSpan={compare ? 7 : 4} style={{ textAlign: "center", padding: "30px", color: "#64748b" }}>
+                    <td colSpan={compare ? 12 : 9} style={{ textAlign: "center", padding: "30px", color: "#64748b" }}>
                       No data available for the selected interval.
                     </td>
                   </tr>
                 ) : (
-                  trendsData.series.map((item, idx) => {
+                  breakdownSeries.map((item, idx) => {
                     const total = summary.currentTotal || 1;
-                    const percentOfTotal = ((item.count / total) * 100).toFixed(1);
                     const pair = trendsData.comparison?.paired?.[idx];
 
                     return (
@@ -536,6 +672,33 @@ const SignupTrends = () => {
                           <span className="sut-count-badge">{item.count.toLocaleString()}</span>
                         </td>
                         <td>
+                          <span style={{ fontWeight: 600, color: "#059669" }}>
+                            {(item.realUsers ?? 0).toLocaleString()}
+                          </span>
+                          <span style={{ fontSize: "11px", color: "#64748b", marginLeft: "4px" }}>
+                            ({item.realRate ?? 0}%)
+                          </span>
+                        </td>
+                        <td>
+                          <span style={{ fontWeight: 600, color: "#6d28d9" }}>
+                            {(item.activeUsers ?? 0).toLocaleString()}
+                          </span>
+                          <span style={{ fontSize: "11px", color: "#64748b", marginLeft: "4px" }}>
+                            ({item.activeRate ?? 0}%)
+                          </span>
+                        </td>
+                        <td>
+                          <span style={{ fontWeight: 600, color: "#0f172a" }}>
+                            {(item.transactedUsers ?? 0).toLocaleString()}
+                          </span>
+                          <span style={{ fontSize: "11px", color: "#64748b", marginLeft: "4px" }}>
+                            ({item.transactedRate ?? 0}%)
+                          </span>
+                        </td>
+                        <td>{(item.billPaymentUsers ?? 0).toLocaleString()}</td>
+                        <td>{(item.fintechUsers ?? 0).toLocaleString()}</td>
+                        <td>{(item.hybridUsers ?? 0).toLocaleString()}</td>
+                        <td>
                           <div className="sut-cum-progress">
                             <span>{item.cumulative.toLocaleString()}</span>
                             <div className="sut-bar-bg">
@@ -545,9 +708,6 @@ const SignupTrends = () => {
                               />
                             </div>
                           </div>
-                        </td>
-                        <td>
-                          <span style={{ color: "#64748b" }}>{percentOfTotal}%</span>
                         </td>
                         {compare && pair && (
                           <>

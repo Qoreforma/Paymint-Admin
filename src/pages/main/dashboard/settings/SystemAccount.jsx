@@ -32,11 +32,9 @@ const SystemAccountPage = () => {
   const { hasPermission } = usePermission();
   const [sm, updateSm] = useState(false);
   const [mobileView, setMobileView] = useState(false);
-  const [editedId, setEditId] = useState();
-
   const { isLoading, data } = useGetSystemAccount(1, 7);
   const { mutate: addAccount, isPending: creating } = useCreateSystemAccount();
-  const { mutate: deleteAccount } = useDeletesystemAccount(editedId);
+  const { mutate: deleteAccount } = useDeletesystemAccount();
   const { data: banks } = useGetBanks();
 
   const bankOptions = useMemo(() => {
@@ -83,7 +81,6 @@ const SystemAccountPage = () => {
         setModal(true);
       }
     });
-    setEditId(id);
   };
 
   const [modal, setModal] = useState(false);
@@ -203,9 +200,9 @@ const SystemAccountPage = () => {
                             <div>
                               <a
                                 href="#edit"
-                                onClick={() => {
-                                  setEditId(data?.data[0]?._id);
-                                  deleteAccount();
+                                onClick={(event) => {
+                                  event.preventDefault();
+                                  deleteAccount(data?.data[0]?._id);
                                 }}
                                 className="text-primary"
                               >
@@ -233,7 +230,6 @@ const SystemAccountPage = () => {
                           <div
                             className="data-item"
                             // onClick={() => {
-                            //   setEditId(item?._id);
                             //   onEditClick(item?._id);
                             // }}
                           >

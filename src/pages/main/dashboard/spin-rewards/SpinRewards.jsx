@@ -20,7 +20,6 @@ import PayoutQueue from "./PayoutQueue";
 import {
   useGetAppSettings,
   useToggleRewardSystem,
-  useWipeAllSpinAndWinProgress,
 } from "../../../../api/spinRewards";
 import { usePermission } from "../../../../utils/usePermission";
 import "./spin-rewards.css";
@@ -33,7 +32,6 @@ const SpinRewardsPage = () => {
 
   const { data: settingsData, isLoading: settingsLoading } = useGetAppSettings();
   const { mutate: toggleFlag, isLoading: isToggling } = useToggleRewardSystem();
-  // const { mutate: wipeProgress, isLoading: isWiping } = useWipeAllSpinAndWinProgress();
 
   const isRewardSystemEnabled = settingsData?.data?.isRewardSystem ?? false;
 

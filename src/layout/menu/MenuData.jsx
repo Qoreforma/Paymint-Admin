@@ -35,6 +35,11 @@ const menu = [
         link: "/analytics/user-activity",
         permission: "all",
       },
+      {
+        text: "User Funnel & Insights",
+        link: "/analytics/user-insights",
+        permission: "all",
+      },
     ],
   },
   {
@@ -438,13 +443,6 @@ const menu = [
   //   link: "/manual-products",
   //   permission: "services",
   // },
-  // {
-  //   icon: "shield-star-fill",
-  //   text: "Restricted Entities",
-  //   link: "/restricted-entities",
-  //   permission: "all",
-  // },
-
   {
     heading: "preferences",
     show: ["all"],

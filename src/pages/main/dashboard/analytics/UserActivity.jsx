@@ -24,7 +24,47 @@ const ACTIVITY_OPTIONS = [
   { label: "Dormant (>30d / Never)", value: "dormant" },
 ];
 
+const QUALITY_OPTIONS = [
+  { label: "All Quality", value: "all" },
+  { label: "Real Users Only", value: "real" },
+  { label: "Unverified / Flagged", value: "non_real" },
+];
+
+const SEGMENT_OPTIONS = [
+  { label: "All Usage Segments", value: "all" },
+  { label: "Any Bill Payment", value: "any_bill_payment" },
+  { label: "Bill Payment Only", value: "bill_payment_only" },
+  { label: "Any Fintech / Banking", value: "any_fintech" },
+  { label: "Fintech / Banking Only", value: "fintech_only" },
+  { label: "Hybrid (Bill + Fintech)", value: "hybrid" },
+  { label: "Trading (Crypto / Giftcard)", value: "trading" },
+  { label: "App-Only (No Txns)", value: "app_only" },
+  { label: "Never Used App", value: "never_used" },
+];
+
+const CHANNEL_OPTIONS = [
+  { label: "All Channels", value: "all" },
+  { label: "Android", value: "android" },
+  { label: "iOS", value: "ios" },
+  { label: "Web", value: "web" },
+];
+
+const SORT_OPTIONS = [
+  { label: "Newest Signups", value: "newest" },
+  { label: "Recently Active", value: "last_active" },
+  { label: "Oldest Signups", value: "oldest" },
+];
+
 const LIMIT_OPTIONS = [20, 50, 100];
+
+const SEGMENT_META = {
+  bill_payment_only: { label: "Bill Pay", bg: "#eff6ff", color: "#1d4ed8" },
+  fintech_only: { label: "Fintech", bg: "#ecfdf5", color: "#047857" },
+  hybrid: { label: "Hybrid", bg: "#f5f3ff", color: "#6d28d9" },
+  trading: { label: "Trading", bg: "#fff7ed", color: "#c2410c" },
+  app_only: { label: "App-Only", bg: "#fefce8", color: "#a16207" },
+  never_used: { label: "Never Used", bg: "#f1f5f9", color: "#64748b" },
+};
 
 const UserActivity = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -34,6 +74,10 @@ const UserActivity = () => {
   const endDate = searchParams.get("endDate") || "";
   const transacted = searchParams.get("transacted") || "all";
   const activityStatus = searchParams.get("activityStatus") || "all";
+  const userQuality = searchParams.get("userQuality") || "all";
+  const usageSegment = searchParams.get("usageSegment") || "all";
+  const channel = searchParams.get("channel") || "all";
+  const sort = searchParams.get("sort") || "newest";
   const page = parseInt(searchParams.get("page") || "1", 10);
   const limit = parseInt(searchParams.get("limit") || "20", 10);
   const search = searchParams.get("search") || "";
@@ -51,7 +95,7 @@ const UserActivity = () => {
         next.set(key, String(value));
       }
       if (key !== "page") {
-        next.set("page", "1"); // Reset page on filter changes
+        next.set("page", "1");
       }
       return next;
     });
@@ -62,12 +106,15 @@ const UserActivity = () => {
     updateFilter("search", searchInput.trim());
   };
 
-  // Query hook
   const { data: response, isLoading, isFetching, refetch } = useGetUserActivity({
     startDate,
     endDate,
     transacted,
     activityStatus,
+    userQuality,
+    usageSegment,
+    channel,
+    sort,
     search,
     page,
     limit,
@@ -77,11 +124,18 @@ const UserActivity = () => {
   const records = activityData?.records || [];
   const summary = activityData?.summary || {
     totalUsers: 0,
+    realUsers: 0,
+    nonRealUsers: 0,
+    realUserRate: 0,
     activeUsers7d: 0,
     activeUsers30d: 0,
     dormantUsers: 0,
     transactedUsers: 0,
     transactedRate: 0,
+    billPaymentUsers: 0,
+    fintechUsers: 0,
+    hybridUsers: 0,
+    appOnlyUsers: 0,
     dropoffAfterSignupDay: 0,
     medianDaysToFirstTxn: null,
     averageDaysToFirstTxn: null,
@@ -89,7 +143,6 @@ const UserActivity = () => {
     totalSpend: 0,
   };
 
-  // Full CSV / Excel Export (up to 5,000 matching records with ZERO PII)
   const handleExport = async (exportFormat = "csv") => {
     setIsExporting(true);
     try {
@@ -98,6 +151,10 @@ const UserActivity = () => {
         endDate,
         transacted,
         activityStatus,
+        userQuality,
+        usageSegment,
+        channel,
+        sort,
         search,
       });
 
@@ -106,13 +163,23 @@ const UserActivity = () => {
       const fileName = `paymint-user-activity-${new Date().toISOString().split("T")[0]}`;
       const exportRows = exportRecords.map((r) => ({
         "Anonymized User ID": r.anonymizedUserId,
+        "Real User": r.isRealUser ? "Yes" : "No",
+        "Quality Flags": (r.qualityReasons || []).join(", ") || "None",
+        "Usage Segment": SEGMENT_META[r.usageSegment]?.label || r.usageSegment,
+        "Channel": r.channel || "unknown",
+        "KYC Tier": r.kycTier || 1,
         "Signup Date (WAT)": r.signupAt,
+        "Last Active (WAT)": r.lastActiveAt || "Never",
         "Last Login Date (WAT)": r.lastLoginAt || "Never",
+        "Login Count": r.loginCount ?? 0,
+        "Top Features": (r.topFeatures || []).join(", ") || "None",
         "Days Since Signup": r.daysSinceSignup,
-        "Days Since Last Login": r.daysSinceLastLogin ?? "Never",
+        "Days Since Last Active": r.daysSinceLastActive ?? "Never",
         "Has Transacted": r.hasTransacted ? "Yes" : "No",
         "First Transaction Date (WAT)": r.firstTransactionAt || "None",
         "Days to First Transaction": r.daysToFirstTransaction ?? "N/A",
+        "Bill Payment Txns": r.billPaymentCount ?? 0,
+        "Fintech Txns": r.fintechCount ?? 0,
         "Total Transactions": r.totalTransactions,
         "Total Spend (NGN)": r.totalSpend,
         "Status": r.status,
@@ -137,11 +204,11 @@ const UserActivity = () => {
         <div className="uac-header-block">
           <div>
             <div className="d-flex align-items-center gap-2 mb-1">
-              <h2 className="uac-title mb-0">User Activity & Retention Behavior</h2>
+              <h2 className="uac-title mb-0">User Activity & Product Segmentation</h2>
               <AnalyticsFetchingPill isFetching={isFetching} label="Loading user activity..." />
             </div>
             <p className="uac-subtitle">
-              Anonymized user lifecycle cohorts, post-signup drop-off, time-to-first-transaction, and spending activity.
+              Anonymized user quality, Bill-Payment vs. Fintech segmentation, real app activity (logins + endpoint hits), and spend metrics.
             </p>
           </div>
           <div className="uac-actions">
@@ -185,7 +252,9 @@ const UserActivity = () => {
               <div className="uac-kpi-icon-badge uac-kpi-icon-primary">👥</div>
             </div>
             <h3 className="uac-kpi-value">{summary.totalUsers.toLocaleString()}</h3>
-            <span className="uac-kpi-subtext">Total matched users</span>
+            <span className="uac-kpi-subtext">
+              {(summary.realUsers ?? 0).toLocaleString()} real ({summary.realUserRate ?? 0}%)
+            </span>
           </div>
 
           <div className="uac-kpi-card">
@@ -197,20 +266,31 @@ const UserActivity = () => {
               {summary.transactedRate}%
             </h3>
             <span className="uac-kpi-subtext">
-              {summary.transactedUsers.toLocaleString()} transacting users
+              {summary.transactedUsers.toLocaleString()} transacted · {(summary.appOnlyUsers ?? 0).toLocaleString()} app-only
             </span>
           </div>
 
           <div className="uac-kpi-card">
             <div className="uac-kpi-header">
-              <span className="uac-kpi-label">7-Day Active</span>
+              <span className="uac-kpi-label">Bill Pay vs Fintech</span>
+              <div className="uac-kpi-icon-badge uac-kpi-icon-info">🧭</div>
+            </div>
+            <h3 className="uac-kpi-value" style={{ fontSize: "17px", paddingTop: "2px" }}>
+              {(summary.billPaymentUsers ?? 0).toLocaleString()} Bill · {(summary.fintechUsers ?? 0).toLocaleString()} Fintech
+            </h3>
+            <span className="uac-kpi-subtext">
+              {(summary.hybridUsers ?? 0).toLocaleString()} Hybrid (both)
+            </span>
+          </div>
+
+          <div className="uac-kpi-card">
+            <div className="uac-kpi-header">
+              <span className="uac-kpi-label">7d / 30d Active</span>
               <div className="uac-kpi-icon-badge uac-kpi-icon-info">⚡</div>
             </div>
             <h3 className="uac-kpi-value">{summary.activeUsers7d.toLocaleString()}</h3>
             <span className="uac-kpi-subtext">
-              {summary.totalUsers > 0
-                ? `${((summary.activeUsers7d / summary.totalUsers) * 100).toFixed(1)}% of scope`
-                : "0%"}
+              30d Active: {summary.activeUsers30d.toLocaleString()} · Dormant: {summary.dormantUsers.toLocaleString()}
             </span>
           </div>
 
@@ -222,19 +302,8 @@ const UserActivity = () => {
             <h3 className="uac-kpi-value" style={{ color: summary.dropoffAfterSignupDay > 50 ? "#dc2626" : "#475569" }}>
               {summary.dropoffAfterSignupDay}%
             </h3>
-            <span className="uac-kpi-subtext">Never logged in after Day 0</span>
-          </div>
-
-          <div className="uac-kpi-card">
-            <div className="uac-kpi-header">
-              <span className="uac-kpi-label">TimeTo 1st Txn</span>
-              <div className="uac-kpi-icon-badge uac-kpi-icon-warning">⏱️</div>
-            </div>
-            <h3 className="uac-kpi-value">
-              {summary.medianDaysToFirstTxn !== null ? `${summary.medianDaysToFirstTxn}d` : "—"}
-            </h3>
             <span className="uac-kpi-subtext">
-              {summary.averageDaysToFirstTxn !== null ? `Avg: ${summary.averageDaysToFirstTxn} days` : "No txns"}
+              1st Txn median: {summary.medianDaysToFirstTxn !== null ? `${summary.medianDaysToFirstTxn}d` : "—"}
             </span>
           </div>
 
@@ -254,8 +323,7 @@ const UserActivity = () => {
 
         {/* Toolbar & Filter Card */}
         <div className="uac-toolbar-card">
-          <div className="uac-control-group">
-            {/* Transacted Toggle */}
+          <div className="uac-control-group" style={{ flexWrap: "wrap" }}>
             <div className="uac-segmented">
               {TRANSACTED_OPTIONS.map((opt) => (
                 <button
@@ -270,7 +338,6 @@ const UserActivity = () => {
               ))}
             </div>
 
-            {/* Activity Dropdown */}
             <select
               className="uac-select"
               value={activityStatus}
@@ -284,16 +351,54 @@ const UserActivity = () => {
               ))}
             </select>
 
+            <select
+              className="uac-select"
+              value={userQuality}
+              onChange={(e) => updateFilter("userQuality", e.target.value)}
+              disabled={isFetching}
+            >
+              {QUALITY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="uac-select"
+              value={usageSegment}
+              onChange={(e) => updateFilter("usageSegment", e.target.value)}
+              disabled={isFetching}
+            >
+              {SEGMENT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="uac-select"
+              value={channel}
+              onChange={(e) => updateFilter("channel", e.target.value)}
+              disabled={isFetching}
+            >
+              {CHANNEL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
             <DateRangeFilter />
           </div>
 
           <div className="uac-control-group">
-            {/* Search Input */}
             <form onSubmit={handleSearchSubmit} style={{ display: "flex", gap: "6px" }}>
               <input
                 type="text"
                 className="uac-search-input"
-                placeholder="Search User ID..."
+                placeholder="Search USR-ID..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
               />
@@ -307,7 +412,19 @@ const UserActivity = () => {
               </button>
             </form>
 
-            {/* Per-Page Selector */}
+            <select
+              className="uac-select"
+              value={sort}
+              onChange={(e) => updateFilter("sort", e.target.value)}
+              disabled={isFetching}
+            >
+              {SORT_OPTIONS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+
             <select
               className="uac-select"
               value={limit}
@@ -351,14 +468,12 @@ const UserActivity = () => {
               <thead>
                 <tr>
                   <th>Anonymized ID</th>
+                  <th>Quality</th>
+                  <th>Segment</th>
                   <th>Joined (WAT)</th>
-                  <th>Days Since Signup</th>
-                  <th>Last Login (WAT)</th>
-                  <th>Days Since Login</th>
-                  <th>Transacted?</th>
-                  <th>First Txn (WAT)</th>
-                  <th>Days to 1st Txn</th>
-                  <th>Total Txns</th>
+                  <th>Last Active (WAT)</th>
+                  <th>Logins / Features</th>
+                  <th>Txns (Bill / Fin)</th>
                   <th>Total Spend</th>
                   <th>Status</th>
                 </tr>
@@ -366,94 +481,146 @@ const UserActivity = () => {
               <tbody>
                 {isLoading ? (
                   <tr>
-                    <td colSpan={11} style={{ textAlign: "center", padding: "50px" }}>
+                    <td colSpan={9} style={{ textAlign: "center", padding: "50px" }}>
                       <LoadingSpinner />
                     </td>
                   </tr>
                 ) : records.length === 0 ? (
                   <tr>
-                    <td colSpan={11} style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
+                    <td colSpan={9} style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
                       No user activity records found matching the selected filters.
                     </td>
                   </tr>
                 ) : (
-                  records.map((r) => (
-                    <tr key={r.anonymizedUserId}>
-                      <td>
-                        <span className="uac-id-badge">{r.anonymizedUserId}</span>
-                      </td>
-                      <td>
-                        <span>{r.signupAt}</span>
-                      </td>
-                      <td>
-                        <span className="uac-badge-days">{r.daysSinceSignup}d ago</span>
-                      </td>
-                      <td>
-                        {r.lastLoginAt ? (
-                          <span>{r.lastLoginAt}</span>
-                        ) : (
-                          <span style={{ color: "#94a3b8", fontStyle: "italic" }}>Never</span>
-                        )}
-                      </td>
-                      <td>
-                        {r.daysSinceLastLogin !== null ? (
-                          <span style={{ color: r.daysSinceLastLogin > 30 ? "#dc2626" : "#334155" }}>
-                            {r.daysSinceLastLogin}d ago
+                  records.map((r) => {
+                    const segMeta = SEGMENT_META[r.usageSegment] || {
+                      label: r.usageSegment || "Unknown",
+                      bg: "#f1f5f9",
+                      color: "#475569",
+                    };
+                    return (
+                      <tr key={r.anonymizedUserId}>
+                        <td>
+                          <span className="uac-id-badge">{r.anonymizedUserId}</span>
+                          <span style={{ display: "block", fontSize: "11px", color: "#64748b" }}>
+                            {r.channel || "unknown"} · T{r.kycTier || 1}
                           </span>
-                        ) : (
-                          <span style={{ color: "#94a3b8" }}>—</span>
-                        )}
-                      </td>
-                      <td>
-                        {r.hasTransacted ? (
-                          <span className="uac-badge-yes">Yes</span>
-                        ) : (
-                          <span className="uac-badge-no">No</span>
-                        )}
-                      </td>
-                      <td>
-                        {r.firstTransactionAt ? (
-                          <span>{r.firstTransactionAt}</span>
-                        ) : (
-                          <span style={{ color: "#94a3b8" }}>—</span>
-                        )}
-                      </td>
-                      <td>
-                        {r.daysToFirstTransaction !== null ? (
-                          <span className="uac-badge-days">
-                            {r.daysToFirstTransaction === 0 ? "Same day" : `${r.daysToFirstTransaction}d`}
+                        </td>
+                        <td>
+                          {r.isRealUser ? (
+                            <span
+                              style={{
+                                display: "inline-block",
+                                padding: "2px 8px",
+                                borderRadius: "999px",
+                                fontSize: "11px",
+                                fontWeight: 600,
+                                background: "#ecfdf5",
+                                color: "#059669",
+                              }}
+                            >
+                              Real
+                            </span>
+                          ) : (
+                            <span
+                              title={(r.qualityReasons || []).join(", ")}
+                              style={{
+                                display: "inline-block",
+                                padding: "2px 8px",
+                                borderRadius: "999px",
+                                fontSize: "11px",
+                                fontWeight: 600,
+                                background: "#fef2f2",
+                                color: "#dc2626",
+                              }}
+                            >
+                              Non-Real
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <span
+                            style={{
+                              display: "inline-block",
+                              padding: "2px 8px",
+                              borderRadius: "999px",
+                              fontSize: "11px",
+                              fontWeight: 600,
+                              background: segMeta.bg,
+                              color: segMeta.color,
+                            }}
+                          >
+                            {segMeta.label}
                           </span>
-                        ) : (
-                          <span style={{ color: "#94a3b8" }}>—</span>
-                        )}
-                      </td>
-                      <td>
-                        <b>{r.totalTransactions}</b>
-                      </td>
-                      <td>
-                        <b>{formatter("NGN").format(r.totalSpend)}</b>
-                      </td>
-                      <td>
-                        <span
-                          className={`badge badge-dot badge-${
-                            r.status === "active"
-                              ? "success"
-                              : r.status === "suspended"
-                              ? "danger"
-                              : "secondary"
-                          }`}
-                        >
-                          {r.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                        <td>
+                          <span>{r.signupAt}</span>
+                          <span style={{ display: "block", fontSize: "11px", color: "#64748b" }}>
+                            {r.daysSinceSignup}d ago
+                          </span>
+                        </td>
+                        <td>
+                          {r.lastActiveAt ? (
+                            <>
+                              <span>{r.lastActiveAt}</span>
+                              <span
+                                style={{
+                                  display: "block",
+                                  fontSize: "11px",
+                                  color: r.daysSinceLastActive > 30 ? "#dc2626" : "#64748b",
+                                }}
+                              >
+                                {r.daysSinceLastActive}d ago
+                              </span>
+                            </>
+                          ) : (
+                            <span style={{ color: "#94a3b8", fontStyle: "italic" }}>Never</span>
+                          )}
+                        </td>
+                        <td>
+                          <span style={{ fontWeight: 600 }}>{r.loginCount ?? 0}</span>{" "}
+                          <span style={{ fontSize: "11px", color: "#64748b" }}>logins</span>
+                          {r.topFeatures?.length > 0 && (
+                            <span style={{ display: "block", fontSize: "11px", color: "#475569" }}>
+                              {r.topFeatures.join(", ")}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <b>{r.totalTransactions}</b>
+                          <span style={{ display: "block", fontSize: "11px", color: "#64748b" }}>
+                            {r.billPaymentCount ?? 0} bill · {r.fintechCount ?? 0} fin
+                          </span>
+                        </td>
+                        <td>
+                          <b>{formatter("NGN").format(r.totalSpend)}</b>
+                          {r.daysToFirstTransaction !== null && (
+                            <span style={{ display: "block", fontSize: "11px", color: "#64748b" }}>
+                              1st txn: {r.daysToFirstTransaction === 0 ? "Same day" : `${r.daysToFirstTransaction}d`}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <span
+                            className={`badge badge-dot badge-${
+                              r.status === "active"
+                                ? "success"
+                                : r.status === "suspended" || r.status === "fraudulent"
+                                ? "danger"
+                                : "secondary"
+                            }`}
+                          >
+                            {r.status}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
 
-          {/* Pagination Controls */}
           {activityData && activityData.totalPages > 1 && (
             <div className="uac-pagination-bar">
               <div className="uac-page-info">

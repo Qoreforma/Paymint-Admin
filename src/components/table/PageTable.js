@@ -1040,7 +1040,6 @@
 //                                       href="#dropdown"
 //                                       onClick={(ev) => {
 //                                         ev.preventDefault();
-//                                         navigate(`${import.meta.env.PUBLIC_URL}/product-reviews/${item.id}`);
 
 //                                         // deleteOrder(item.id);
 //                                       }}

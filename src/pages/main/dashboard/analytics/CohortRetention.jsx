@@ -33,6 +33,21 @@ const CHANNEL_OPTIONS = [
   { label: "Web Portal", value: "web" },
 ];
 
+const QUALITY_OPTIONS = [
+  { label: "All Quality", value: "" },
+  { label: "Real Users Only", value: "real" },
+  { label: "Unverified / Flagged", value: "non_real" },
+];
+
+const SEGMENT_OPTIONS = [
+  { label: "All Usage Segments", value: "" },
+  { label: "Any Bill Payment", value: "any_bill_payment" },
+  { label: "Bill Payment Only", value: "bill_payment_only" },
+  { label: "Any Fintech / Banking", value: "any_fintech" },
+  { label: "Fintech / Banking Only", value: "fintech_only" },
+  { label: "Hybrid (Bill + Fintech)", value: "hybrid" },
+];
+
 const CohortRetention = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -42,6 +57,8 @@ const CohortRetention = () => {
   const weeks = parseInt(searchParams.get("weeks") || "12", 10);
   const channel = searchParams.get("channel") || "";
   const userType = searchParams.get("userType") || "";
+  const userQuality = searchParams.get("userQuality") || "";
+  const usageSegment = searchParams.get("usageSegment") || "";
 
   // UI state
   const [activeMetric, setActiveMetric] = useState("percentage");
@@ -59,6 +76,8 @@ const CohortRetention = () => {
     weeks,
     channel,
     userType,
+    userQuality,
+    usageSegment,
   });
 
   const cohortData = response?.data?.data || null;
@@ -356,6 +375,32 @@ const CohortRetention = () => {
             onChange={(e) => updateFilter("channel", e.target.value)}
           >
             {CHANNEL_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          {/* User Quality */}
+          <select
+            className="chr-select"
+            value={userQuality}
+            onChange={(e) => updateFilter("userQuality", e.target.value)}
+          >
+            {QUALITY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          {/* Usage Segment */}
+          <select
+            className="chr-select"
+            value={usageSegment}
+            onChange={(e) => updateFilter("usageSegment", e.target.value)}
+          >
+            {SEGMENT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>

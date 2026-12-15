@@ -24,7 +24,15 @@ export function WalletStatsSection({ data }) {
   );
 }
 
-export function WalletBalances({ data }) {
+export function WalletBalances({ data, userStats }) {
+  const combinedTotal =
+    data?.combinedTotal ??
+    (data?.amount || 0) +
+      (data?.bonusBalance || 0) +
+      (data?.rewardsBalance || 0) +
+      (data?.lockedReferralRewards || 0) +
+      (data?.commissionBalance || 0);
+
   return (
     <Row className="g-3 align-items-stretch">
       <Col md={6}>
@@ -32,25 +40,36 @@ export function WalletBalances({ data }) {
           className="exec-wallet-stat-card"
           style={{
             padding: "22px 24px",
-            minHeight: "88px",
+            minHeight: "100%",
+            flexDirection: "column",
+            alignItems: "stretch",
+            gap: "12px",
           }}
         >
-          <div
-            className="exec-stat-icon"
-            style={{
-              background: "rgba(15, 61, 172, 0.1)",
-              color: "#0f3dac",
-            }}
-          >
-            <Icon name="sign-kobo" />
+          <div className="d-flex align-items-center justify-content-between">
+            <div className="d-flex align-items-center gap-3">
+              <div
+                className="exec-stat-icon"
+                style={{
+                  background: "rgba(15, 61, 172, 0.1)",
+                  color: "#0f3dac",
+                }}
+              >
+                <Icon name="sign-kobo" />
+              </div>
+              <div>
+                <div className="exec-stat-label">All Wallet Balances (Combined)</div>
+                <div className="exec-stat-value">
+                  {formatter("NGN").format(combinedTotal)}
+                </div>
+              </div>
+            </div>
           </div>
-          <div>
-            <div className="exec-stat-label">
-              Wallet Balances
-            </div>
-            <div className="exec-stat-value">
-              {formatter("NGN").format(data?.amount || 0)}
-            </div>
+          <div className="d-flex flex-wrap gap-3 pt-2 border-top text-muted" style={{ fontSize: 12 }}>
+            <span>Normal: <b className="text-dark">{formatter("NGN").format(data?.amount || 0)}</b></span>
+            <span>Bonus/Cashback: <b className="text-success">{formatter("NGN").format(data?.bonusBalance || 0)}</b></span>
+            <span>Spin Rewards: <b className="text-info">{formatter("NGN").format(data?.rewardsBalance || 0)}</b></span>
+            <span>Locked Escrow: <b>{formatter("NGN").format(data?.lockedReferralRewards || 0)}</b></span>
           </div>
         </div>
       </Col>
@@ -59,25 +78,39 @@ export function WalletBalances({ data }) {
           className="exec-wallet-stat-card"
           style={{
             padding: "22px 24px",
-            minHeight: "88px",
+            minHeight: "100%",
+            flexDirection: "column",
+            alignItems: "stretch",
+            gap: "12px",
           }}
         >
-          <div
-            className="exec-stat-icon"
-            style={{
-              background: "rgba(59, 130, 246, 0.1)",
-              color: "#2563eb",
-            }}
-          >
-            <Icon name="users" />
+          <div className="d-flex align-items-center justify-content-between">
+            <div className="d-flex align-items-center gap-3">
+              <div
+                className="exec-stat-icon"
+                style={{
+                  background: "rgba(59, 130, 246, 0.1)",
+                  color: "#2563eb",
+                }}
+              >
+                <Icon name="users" />
+              </div>
+              <div>
+                <div className="exec-stat-label">User Base &amp; Quality Pulse</div>
+                <div className="exec-stat-value">
+                  {(userStats?.total ?? data?.users ?? 0).toLocaleString()}
+                  <span className="text-muted fw-normal ms-2" style={{ fontSize: 13 }}>
+                    ({(data?.users || 0).toLocaleString()} funded)
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
-          <div>
-            <div className="exec-stat-label">
-              Total Users
-            </div>
-            <div className="exec-stat-value">
-              {(data?.users || 0).toLocaleString()}
-            </div>
+          <div className="d-flex flex-wrap gap-3 pt-2 border-top text-muted" style={{ fontSize: 12 }}>
+            <span>Real: <b className="text-success">{(userStats?.realUsers || 0).toLocaleString()}</b></span>
+            <span>Spam/Unverified: <b className="text-danger">{(userStats?.spamOrSuspicious || 0).toLocaleString()}</b></span>
+            <span>Disposable Mail: <b>{(userStats?.disposableEmail || 0).toLocaleString()}</b></span>
+            <span>Active 24h / 30d: <b className="text-primary">{(userStats?.active24h || 0).toLocaleString()} / {(userStats?.active30d || 0).toLocaleString()}</b></span>
           </div>
         </div>
       </Col>
