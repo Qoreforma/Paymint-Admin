@@ -86,7 +86,7 @@ export const useGetBanks = () => {
   return useQuery(["banks"], async () => {
     try {
       const clientBaseURL = BACKEND_URLS.baseURL.replace(/\/admin\/?$/, "").replace(/\/$/, "");
-      const response = await axios.get(`${clientBaseURL}/reference/banks` + `&limit=${1000}`);
+      const response = await axios.get(`${clientBaseURL}/reference/banks` + `?limit=${1000}`);
       return response.data;
     } catch (e) {
       throw new Error(e);
