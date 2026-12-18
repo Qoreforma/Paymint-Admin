@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Card,
   DropdownItem,
@@ -47,13 +47,41 @@ const STATUS_OPTIONS = [
   { value: "deleted", label: "Deleted" },
 ];
 
-const TYPE_OPTIONS = [
-  { value: "", label: "All Types" },
-  { value: "announcement", label: "Announcement" },
-  { value: "alert", label: "System Alert" },
-  { value: "transaction", label: "Transaction" },
-  { value: "referral", label: "Referral" },
-  { value: "system", label: "System" },
+const TYPE_LABELS = {
+  announcement: "Announcement",
+  alert: "System Alert",
+  lifecycle_reengagement: "Lifecycle / Re-engagement",
+  spin_rewards_update: "Spin & Rewards",
+  transaction: "Transaction",
+  referral: "Referral",
+  system: "System",
+  kyc_approved: "KYC Approved",
+  kyc_rejected: "KYC Rejected",
+  bvn_verified: "BVN Verified",
+};
+
+const formatTypeLabel = (type) => {
+  if (!type) return "General";
+  if (TYPE_LABELS[type]) return TYPE_LABELS[type];
+  return String(type)
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+};
+
+const AGE_FILTER_OPTIONS = [
+  { value: "", label: "All Dates" },
+  { value: "7", label: "Older than 7 days" },
+  { value: "14", label: "Older than 14 days" },
+  { value: "30", label: "Older than 1 month (30d)" },
+  { value: "60", label: "Older than 2 months (60d)" },
+  { value: "90", label: "Older than 3 months (90d)" },
+];
+
+const EXPIRY_FILTER_OPTIONS = [
+  { value: "", label: "All Expiry" },
+  { value: "permanent", label: "No Expiry (Permanent)" },
+  { value: "expiring", label: "Has Expiry (Active TTL)" },
+  { value: "expired", label: "Expired" },
 ];
 
 const InAppNotificationList = () => {
@@ -64,7 +92,9 @@ const InAppNotificationList = () => {
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [selectedStatus, setSelectedStatus] = useState(STATUS_OPTIONS[0]);
-  const [selectedType, setSelectedType] = useState(TYPE_OPTIONS[0]);
+  const [selectedType, setSelectedType] = useState({ value: "", label: "All Types" });
+  const [selectedAge, setSelectedAge] = useState(AGE_FILTER_OPTIONS[0]);
+  const [selectedExpiry, setSelectedExpiry] = useState(EXPIRY_FILTER_OPTIONS[0]);
 
   // Modals state
   const [selectedGroup, setSelectedGroup] = useState(null);
@@ -80,18 +110,30 @@ const InAppNotificationList = () => {
     limit,
     search,
     selectedType.value,
-    selectedStatus.value
+    selectedStatus.value,
+    selectedAge.value,
+    selectedExpiry.value,
   );
 
   const groups = data?.data?.groups || [];
+  const availableTypes = data?.data?.availableTypes || Object.keys(TYPE_LABELS);
+  const typeOptions = useMemo(() => {
+    const dynamic = availableTypes.map((t) => ({
+      value: t,
+      label: formatTypeLabel(t),
+    }));
+    return [{ value: "", label: "All Types" }, ...dynamic];
+  }, [availableTypes]);
+
   const pagination = data?.data?.pagination || { total: 0, totalPages: 1 };
-  const summary = data?.data?.summary || {
-    totalGroups: 0,
-    activeGroups: 0,
-    expiredGroups: 0,
-    totalRecipients: 0,
-    totalRead: 0,
-    averageReadRate: 0,
+  const rawSummary = data?.data?.summary;
+  const rawKpis = data?.data?.kpis;
+  const summary = {
+    totalGroups: rawSummary?.totalGroups ?? rawKpis?.totalBroadcasts ?? 0,
+    activeGroups: rawSummary?.activeGroups ?? rawKpis?.activeBroadcasts ?? 0,
+    expiredGroups: rawSummary?.expiredGroups ?? rawKpis?.expiredBroadcasts ?? 0,
+    totalRecipients: rawSummary?.totalRecipients ?? rawKpis?.totalDelivered ?? 0,
+    averageReadRate: rawSummary?.averageReadRate ?? 0,
   };
 
   const handleSearchSubmit = (e) => {
@@ -104,7 +146,9 @@ const InAppNotificationList = () => {
     setSearch("");
     setSearchInput("");
     setSelectedStatus(STATUS_OPTIONS[0]);
-    setSelectedType(TYPE_OPTIONS[0]);
+    setSelectedType({ value: "", label: "All Types" });
+    setSelectedAge(AGE_FILTER_OPTIONS[0]);
+    setSelectedExpiry(EXPIRY_FILTER_OPTIONS[0]);
     setPage(1);
   };
 
@@ -124,12 +168,16 @@ const InAppNotificationList = () => {
         return <Badge color="primary" className="badge-dim">Announcement</Badge>;
       case "alert":
         return <Badge color="info" className="badge-dim">System Alert</Badge>;
+      case "lifecycle_reengagement":
+        return <Badge color="warning" className="badge-dim">Lifecycle</Badge>;
+      case "spin_rewards_update":
+        return <Badge color="success" className="badge-dim">Spin Rewards</Badge>;
       case "transaction":
         return <Badge color="secondary" className="badge-dim">Transaction</Badge>;
       case "referral":
         return <Badge color="dark" className="badge-dim">Referral</Badge>;
       default:
-        return <Badge color="light" className="text-dark">{type || "General"}</Badge>;
+        return <Badge color="light" className="text-dark">{formatTypeLabel(type)}</Badge>;
     }
   };
 
@@ -302,15 +350,15 @@ const InAppNotificationList = () => {
 
                 <Col md="8">
                   <div className="d-flex flex-wrap justify-content-md-end gap-2 align-items-center">
-                    <div style={{ minWidth: "150px" }}>
+                    <div style={{ minWidth: "175px" }}>
                       <RSelect
-                        options={TYPE_OPTIONS}
+                        options={typeOptions}
                         value={selectedType}
                         onChange={(val) => {
                           setSelectedType(val);
                           setPage(1);
                         }}
-                        isSearchable={false}
+                        isSearchable={true}
                       />
                     </div>
                     <div style={{ minWidth: "140px" }}>
@@ -324,7 +372,33 @@ const InAppNotificationList = () => {
                         isSearchable={false}
                       />
                     </div>
-                    {(search || selectedType.value || selectedStatus.value) && (
+                    <div style={{ minWidth: "175px" }}>
+                      <RSelect
+                        options={AGE_FILTER_OPTIONS}
+                        value={selectedAge}
+                        onChange={(val) => {
+                          setSelectedAge(val);
+                          setPage(1);
+                        }}
+                        isSearchable={false}
+                      />
+                    </div>
+                    <div style={{ minWidth: "175px" }}>
+                      <RSelect
+                        options={EXPIRY_FILTER_OPTIONS}
+                        value={selectedExpiry}
+                        onChange={(val) => {
+                          setSelectedExpiry(val);
+                          setPage(1);
+                        }}
+                        isSearchable={false}
+                      />
+                    </div>
+                    {(search ||
+                      selectedType.value ||
+                      selectedStatus.value ||
+                      selectedAge.value ||
+                      selectedExpiry.value) && (
                       <Button color="light" size="sm" onClick={handleClearFilters}>
                         <Icon name="reload" className="me-1" />
                         Reset
@@ -389,31 +463,40 @@ const InAppNotificationList = () => {
 
                           <DataTableRow size="md">
                             <span className="fw-medium text-dark">
-                              {(group.recipientCount || 0).toLocaleString()} users
+                              {((group.recipientCount ?? group.totalRecipients) || 0).toLocaleString()} users
                             </span>
                           </DataTableRow>
 
                           <DataTableRow size="lg">
-                            <div className="d-flex align-items-center gap-2" style={{ minWidth: "120px" }}>
-                              <div className="flex-grow-1">
-                                <Progress
-                                  value={group.readRate || 0}
-                                  color={group.readRate > 50 ? "success" : group.readRate > 20 ? "info" : "warning"}
-                                  style={{ height: "6px" }}
-                                />
-                              </div>
-                              <span className="small text-muted fw-bold">
-                                {group.readRate || 0}%
-                              </span>
-                            </div>
-                            <span className="text-muted small d-block">
-                              {(group.readCount || 0).toLocaleString()} read
-                            </span>
+                            {(() => {
+                              const rate = group.readRate ?? group.readPercentage ?? 0;
+                              return (
+                                <>
+                                  <div className="d-flex align-items-center gap-2" style={{ minWidth: "120px" }}>
+                                    <div className="flex-grow-1">
+                                      <Progress
+                                        value={rate}
+                                        color={rate > 50 ? "success" : rate > 20 ? "info" : "warning"}
+                                        style={{ height: "6px" }}
+                                      />
+                                    </div>
+                                    <span className="small text-muted fw-bold">
+                                      {rate}%
+                                    </span>
+                                  </div>
+                                  <span className="text-muted small d-block">
+                                    {(group.readCount || 0).toLocaleString()} read
+                                  </span>
+                                </>
+                              );
+                            })()}
                           </DataTableRow>
 
                           <DataTableRow size="md">
                             <span className="small text-muted">
-                              {group.createdAt ? formatDateWithTime(group.createdAt) : "—"}
+                              {(group.createdAt ?? group.dispatchedAt ?? group.lastDispatched)
+                                ? formatDateWithTime(group.createdAt ?? group.dispatchedAt ?? group.lastDispatched)
+                                : "—"}
                             </span>
                           </DataTableRow>
 
@@ -579,6 +662,7 @@ const InAppNotificationList = () => {
           <ClearByTypeModal
             isOpen={clearTypeModal}
             toggle={() => setClearTypeModal(!clearTypeModal)}
+            availableTypes={availableTypes}
           />
         )}
 

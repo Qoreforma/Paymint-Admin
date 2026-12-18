@@ -5,6 +5,7 @@ import EcomProducts from "../pages/main/dashboard/product/ProductList";
 // import EcomSettings from "../pages/main/dashboard/settings/Settings";
 import EcomDashboard from "../pages/main/dashboard/index";
 import ServiceComparison from "../pages/main/dashboard/analytics/ServiceComparison";
+import DataProductAnalytics from "../pages/main/dashboard/analytics/DataProductAnalytics";
 import CohortRetention from "../pages/main/dashboard/analytics/CohortRetention";
 import SignupTrends from "../pages/main/dashboard/analytics/SignupTrends";
 import UserActivity from "../pages/main/dashboard/analytics/UserActivity";
@@ -119,6 +120,7 @@ const routes = (
         <Route path={`/`} element={<Layout />}>
           <Route index element={<EcomDashboard />}></Route>
           <Route path="analytics" element={<ServiceComparison />}></Route>
+          <Route path="analytics/data-products" element={<DataProductAnalytics />}></Route>
           <Route path="analytics/cohorts" element={<CohortRetention />}></Route>
           <Route path="cohorts" element={<CohortRetention />}></Route>
           <Route path="analytics/signup-trends" element={<SignupTrends />}></Route>

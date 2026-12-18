@@ -23,7 +23,27 @@ export const userFilterOptions = [
     ],
   },
   {
+    name: "kycTier",
+    label: "KYC Tier",
+    options: [
+      { label: "Tier 1 (Basic)", value: "1" },
+      { label: "Tier 2 (Verified)", value: "2" },
+      { label: "Tier 3 (Enhanced)", value: "3" },
+    ],
+  },
+  {
+    name: "tier3Status",
+    label: "Tier 3 Review",
+    options: [
+      { label: "Pending Review", value: "pending" },
+      { label: "Approved", value: "approved" },
+      { label: "Rejected", value: "rejected" },
+      { label: "Not Submitted", value: "not_submitted" },
+    ],
+  },
+  {
     name: "bvnVerified",
+    label: "BVN Status",
     options: [
       { label: "BVN Verified", value: "true" },
       { label: "Not BVN Verified", value: "false" },

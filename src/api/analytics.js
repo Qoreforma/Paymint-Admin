@@ -183,4 +183,44 @@ export const useGetUserInsights = (filters = {}) => {
   );
 };
 
+export const fetchDataProductAnalytics = async (filters = {}) => {
+  const params = new URLSearchParams();
+  if (filters.period) params.append("period", filters.period);
+  if (filters.startDate) params.append("startDate", filters.startDate);
+  if (filters.endDate) params.append("endDate", filters.endDate);
+  if (filters.network && filters.network !== "all") {
+    params.append("network", filters.network);
+  }
+  if (filters.provider && filters.provider !== "all") {
+    params.append("provider", filters.provider);
+  }
+  if (filters.dataType && filters.dataType !== "all") {
+    params.append("dataType", filters.dataType);
+  }
+  if (filters.channel && filters.channel !== "all") {
+    params.append("channel", filters.channel);
+  }
+  if (filters.granularity) params.append("granularity", filters.granularity);
+  if (filters.limit) params.append("limit", String(filters.limit));
+  if (filters.refresh) params.append("refresh", "true");
+
+  const queryString = params.toString();
+  const endpoint = `${BACKEND_URLS.analytics}/data-products${queryString ? `?${queryString}` : ""}`;
+
+  const res = await requests.get(endpoint);
+  return res;
+};
+
+export const useGetDataProductAnalytics = (filters = {}) => {
+  const { refresh: _ignoredRefresh, ...cacheFilters } = filters;
+  return useQuery(
+    ["data-product-analytics", cacheFilters],
+    () => fetchDataProductAnalytics(cacheFilters),
+    {
+      keepPreviousData: true,
+      refetchOnWindowFocus: false,
+    }
+  );
+};
+
 

@@ -6,18 +6,28 @@ import BACKEND_URLS from "./urls";
 /**
  * Fetch aggregated in-app notification groups with pagination, search, status, and summary KPIs.
  */
-export const useGetInAppNotificationGroups = (page = 1, limit = 20, search = "", type = "", status = "") => {
+export const useGetInAppNotificationGroups = (
+  page = 1,
+  limit = 20,
+  search = "",
+  type = "",
+  status = "",
+  olderThanDays = "",
+  expiryStatus = "",
+) => {
   const queryParams = new URLSearchParams();
   if (page) queryParams.set("page", page);
   if (limit) queryParams.set("limit", limit);
   if (search) queryParams.set("search", search);
   if (type) queryParams.set("type", type);
   if (status) queryParams.set("status", status);
+  if (olderThanDays) queryParams.set("olderThanDays", olderThanDays);
+  if (expiryStatus) queryParams.set("expiryStatus", expiryStatus);
 
   const queryString = queryParams.toString() ? `?${queryParams.toString()}` : "";
 
   return useQuery(
-    ["InAppNotificationGroups", page, limit, search, type, status],
+    ["InAppNotificationGroups", page, limit, search, type, status, olderThanDays, expiryStatus],
     async () => {
       const response = await instance
         .get(`${BACKEND_URLS.inAppNotifications}/groups${queryString}`)
@@ -165,6 +175,20 @@ export const useSetInAppNotificationGroupExpiry = () => {
 /**
  * Clear all notifications of a specific type (e.g. announcements, security alerts, older than X days).
  */
+export const usePreviewClearInAppNotifications = () => {
+  return useMutation((data) =>
+    instance
+      .post(`${BACKEND_URLS.inAppNotifications}/clear-by-type`, {
+        ...data,
+        dryRun: true,
+      })
+      .then((res) => res?.data)
+      .catch((err) => {
+        throw err?.response?.data || err;
+      })
+  );
+};
+
 export const useClearInAppNotificationsByType = () => {
   const queryClient = useQueryClient();
 

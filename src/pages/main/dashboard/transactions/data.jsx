@@ -1,9 +1,9 @@
 import React from "react";
-import { BlockBetween, BlockHead, BlockHeadContent, BlockTitle } from "../../../../components/Component";
+import { Link, useSearchParams } from "react-router-dom";
+import { BlockBetween, BlockHead, BlockHeadContent, BlockTitle, Icon } from "../../../../components/Component";
 import Content from "../../../../layout/content/Content";
 import Head from "../../../../layout/head/Head";
 import { ServiceTransactionTable } from "./service-txns-table";
-import { useSearchParams } from "react-router-dom";
 import { useGetAllTransactions } from "../../../../api/transactions";
 
 const DataTransactionsPage = () => {
@@ -41,6 +41,15 @@ const DataTransactionsPage = () => {
           <BlockBetween>
             <BlockHeadContent>
               <BlockTitle>Data Transactions</BlockTitle>
+            </BlockHeadContent>
+            <BlockHeadContent>
+              <Link
+                to="/analytics/data-products"
+                className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+              >
+                <Icon name="bar-chart" />
+                <span>Product & Network Stats</span>
+              </Link>
             </BlockHeadContent>
           </BlockBetween>
         </BlockHead>

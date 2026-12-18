@@ -97,6 +97,9 @@ const CreateBroadcastModal = ({ isOpen, toggle }) => {
 
     if (expiryPreset.value === "2" || expiryPreset.value === "3" || expiryPreset.value === "7") {
       payload.expiryDays = Number(expiryPreset.value);
+    } else if (expiryPreset.value === "never") {
+      payload.neverExpire = true;
+      payload.expiresAt = null;
     } else if (expiryPreset.value === "custom") {
       if (!customDateTime) {
         toast.error("Please choose a custom expiration date and time");

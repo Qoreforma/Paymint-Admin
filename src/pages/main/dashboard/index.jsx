@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Card, Badge } from "reactstrap";
+import { Link, useSearchParams } from "react-router-dom";
+import { Alert, Card, Badge } from "reactstrap";
 import {
   Block,
   BlockBetween,
@@ -24,6 +24,8 @@ import {
 } from "./dashboard-stats";
 import ProfitChartModal from "./ProfitChartModal";
 import { useGetDashboardStats } from "../../../api/dashboard";
+import { useGetPendingTier3KycBadge } from "../../../api/kyc";
+import { usePermission } from "../../../utils/usePermission";
 import { formatter } from "../../../utils/Utils";
 import LoadingSpinner from "../../components/spinner";
 import DateRangeFilter from "./tables/date-range-filter";
@@ -38,6 +40,17 @@ const PERIOD_OPTIONS = [
 ];
 
 const Dashboard = () => {
+  const { hasPermission } = usePermission();
+  const canViewKyc = hasPermission("users.view");
+  const { data: pendingKycData } = useGetPendingTier3KycBadge(canViewKyc);
+  const pendingKycCount = useMemo(() => {
+    return (
+      pendingKycData?.pagination?.total ??
+      pendingKycData?.data?.pagination?.total ??
+      (Array.isArray(pendingKycData?.data) ? pendingKycData.data.length : 0)
+    );
+  }, [pendingKycData]);
+
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [showProfitChartModal, setShowProfitChartModal] = useState(false);
@@ -145,6 +158,26 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
+
+          {/* Pending KYC Alert Banner */}
+          {canViewKyc && pendingKycCount > 0 && (
+            <Alert
+              color="warning"
+              className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 py-2 px-3 border"
+            >
+              <div className="d-flex align-items-center gap-2">
+                <Icon name="shield-check" className="text-warning" style={{ fontSize: "1.2rem" }} />
+                <span>
+                  <strong>{pendingKycCount}</strong> Tier 3 KYC verification{" "}
+                  {pendingKycCount === 1 ? "request is" : "requests are"} awaiting admin review.
+                </span>
+              </div>
+              <Link to="/kyc-verifications" className="btn btn-sm btn-warning">
+                <span>Review Queue</span>
+                <Icon name="arrow-right" className="ms-1" />
+              </Link>
+            </Alert>
+          )}
 
           {/* Highlight Gross Profit Banner */}
           <div className="mb-4">

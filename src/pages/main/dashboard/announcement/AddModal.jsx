@@ -106,7 +106,10 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
     const pushType =
       hasPushSelected && data.type ? (data.type?.value ? data.type.value : data.type) : undefined;
     const hasInAppSelected = channels.includes("in_app");
-    const inAppExpiryDays = hasInAppSelected && inAppDuration?.value > 0 ? inAppDuration.value : undefined;
+    const inAppExpiryDays =
+      hasInAppSelected && inAppDuration?.value !== undefined
+        ? Number(inAppDuration.value)
+        : undefined;
 
     const target = data.target?.value ? data.target.value : data.target;
     if (!target) {
@@ -128,7 +131,7 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
         target,
         channels,
         ...(pushType && { type: pushType }),
-        ...(inAppExpiryDays && { expiryDays: inAppExpiryDays }),
+        ...(inAppExpiryDays !== undefined && { expiryDays: inAppExpiryDays }),
         ...(data.schedule && {
           dispatchTime: data.dispatchDate instanceof Date ? formatDateToISO(data.dispatchDate) : data.dispatchDate,
         }),
@@ -143,7 +146,7 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
         target,
         channels,
         ...(pushType && { type: pushType }),
-        ...(inAppExpiryDays && { expiryDays: inAppExpiryDays }),
+        ...(inAppExpiryDays !== undefined && { expiryDays: inAppExpiryDays }),
         ...(data.schedule && {
           dispatchTime: data.dispatchDate instanceof Date ? formatDateToISO(data.dispatchDate) : data.dispatchDate,
         }),

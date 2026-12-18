@@ -6,6 +6,7 @@ import { NavLink, Link, useLocation } from "react-router-dom";
 import { userState } from "../../atoms/userState";
 import { useRecoilValue } from "recoil";
 import { useGetSupportStats } from "../../api/support";
+import { useGetPendingTier3KycBadge } from "../../api/kyc";
 
 const MenuHeading = ({ heading }) => {
   return (
@@ -314,10 +315,23 @@ const MenuSub = ({ icon, link, text, sub, sidebarToggle, mobileView, ...props })
 
 const Menu = ({ sidebarToggle, mobileView }) => {
   const [data, setMenuData] = useState(menu);
+  const user = useRecoilValue(userState);
+  const canViewKyc =
+    Array.isArray(user?.permissions) &&
+    (user.permissions.includes("users.view") || user.permissions.includes("*"));
+
   const { data: supportStats } = useGetSupportStats();
+  const { data: pendingKycData } = useGetPendingTier3KycBadge(canViewKyc);
 
   const queuedCount = supportStats?.data?.queued || 0;
   const activeCount = supportStats?.data?.active || 0;
+  const pendingKycCount = useMemo(() => {
+    return (
+      pendingKycData?.pagination?.total ??
+      pendingKycData?.data?.pagination?.total ??
+      (Array.isArray(pendingKycData?.data) ? pendingKycData.data.length : 0)
+    );
+  }, [pendingKycData]);
 
   useEffect(() => {
     data.forEach((item, index) => {
@@ -356,9 +370,16 @@ const Menu = ({ sidebarToggle, mobileView }) => {
           }),
         };
       }
+      if (item.text === "KYC Verifications") {
+        return {
+          ...item,
+          badge: pendingKycCount > 0 ? pendingKycCount : undefined,
+          badgeColor: "bg-danger text-white rounded-pill ms-auto px-2",
+        };
+      }
       return item;
     });
-  }, [data, queuedCount, activeCount]);
+  }, [data, queuedCount, activeCount, pendingKycCount]);
 
   return (
     <ul className="nk-menu">

@@ -18,6 +18,8 @@ export const useGetAllUsers = (
   versionFilter = "",
   includeDeleted = "",
   qualityFilter = "",
+  kycTier = "",
+  tier3Status = "",
 ) => {
   const params = new URLSearchParams();
   if (currentPage) params.append("page", currentPage);
@@ -34,6 +36,8 @@ export const useGetAllUsers = (
   if (versionFilter) params.append("versionFilter", versionFilter);
   if (includeDeleted) params.append("includeDeleted", includeDeleted);
   if (qualityFilter) params.append("qualityFilter", qualityFilter);
+  if (kycTier) params.append("kycTier", kycTier);
+  if (tier3Status) params.append("tier3Status", tier3Status);
 
   const queryString = params.toString();
 
@@ -54,6 +58,8 @@ export const useGetAllUsers = (
       versionFilter,
       includeDeleted,
       qualityFilter,
+      kycTier,
+      tier3Status,
     ],
     async () => {
       const request = await instance

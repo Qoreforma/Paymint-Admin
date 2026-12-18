@@ -21,6 +21,11 @@ const menu = [
         permission: "all",
       },
       {
+        text: "Data Product Analytics",
+        link: "/analytics/data-products",
+        permission: "all",
+      },
+      {
         text: "Cohort Retention",
         link: "/analytics/cohorts",
         permission: "all",

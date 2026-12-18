@@ -75,6 +75,8 @@ const userSortOptions = [
   { label: "Lowest Wallet Balance", field: "balance", order: "asc" },
   { label: "Name (A-Z)", field: "firstname", order: "asc" },
   { label: "Name (Z-A)", field: "firstname", order: "desc" },
+  { label: "KYC Tier (Highest)", field: "kycTier", order: "desc" },
+  { label: "KYC Tier (Lowest)", field: "kycTier", order: "asc" },
   { label: "App Version", field: "appVersion", order: "desc" },
 ];
 
@@ -104,6 +106,8 @@ const UserList = () => {
   const versionFilter = searchParams.get("versionFilter") || "";
   const includeDeleted = searchParams.get("includeDeleted") || "";
   const qualityFilter = searchParams.get("qualityFilter") || "";
+  const kycTier = searchParams.get("kycTier") || "";
+  const tier3Status = searchParams.get("tier3Status") || "";
 
   const { isLoading, data: users } = useGetAllUsers(
     currentPage,
@@ -120,6 +124,8 @@ const UserList = () => {
     versionFilter,
     includeDeleted,
     qualityFilter,
+    kycTier,
+    tier3Status,
   );
   const { isLoading: fetchingStat, data: userStat } = useGetUserStat(period, startDate, endDate);
   const { mutate: financeUser } = useFinanceUser(userId);
@@ -200,6 +206,33 @@ const UserList = () => {
         next.delete("qualityFilter");
       } else {
         next.set("qualityFilter", val);
+      }
+      next.set("page", "1");
+      return next;
+    });
+  };
+
+  const handleKycTierFilterToggle = (tierValue) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      const valStr = String(tierValue || "");
+      if (!valStr || next.get("kycTier") === valStr) {
+        next.delete("kycTier");
+      } else {
+        next.set("kycTier", valStr);
+      }
+      next.set("page", "1");
+      return next;
+    });
+  };
+
+  const handleTier3StatusFilterToggle = (statusValue) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!statusValue || next.get("tier3Status") === statusValue) {
+        next.delete("tier3Status");
+      } else {
+        next.set("tier3Status", statusValue);
       }
       next.set("page", "1");
       return next;
@@ -427,6 +460,46 @@ const UserList = () => {
     }
   }, []);
 
+  const getKycTierInfo = useCallback((userItem) => {
+    const rawTier = Number(userItem?.kycTier);
+    const tier =
+      Number.isInteger(rawTier) && [1, 2, 3].includes(rawTier)
+        ? rawTier
+        : userItem?.bvnVerified || userItem?.ninVerified
+          ? 2
+          : 1;
+    const tier3State = userItem?.tier3Kyc?.status || "not_submitted";
+
+    if (tier === 3) {
+      return {
+        tier,
+        label: "Tier 3",
+        name: "Enhanced",
+        color: "success",
+        tier3State,
+        title: "Tier 3 (Enhanced KYC)",
+      };
+    }
+    if (tier === 2) {
+      return {
+        tier,
+        label: "Tier 2",
+        name: "Verified",
+        color: "primary",
+        tier3State,
+        title: "Tier 2 (BVN / NIN Verified)",
+      };
+    }
+    return {
+      tier: 1,
+      label: "Tier 1",
+      name: "Basic",
+      color: "secondary",
+      tier3State,
+      title: "Tier 1 (Basic / Email)",
+    };
+  }, []);
+
   return (
     <React.Fragment>
       <Head title="User management"></Head>
@@ -520,6 +593,8 @@ const UserList = () => {
                               State: user?.state,
                               Country: user?.country,
                               "Account Status": user?.status,
+                              "KYC Tier": `Tier ${getKycTierInfo(user).tier} (${getKycTierInfo(user).name})`,
+                              "Tier 3 Review": user?.tier3Kyc?.status || "not_submitted",
                               "BVN Status": getBvnStatus(user).label,
                               "Bank Accounts": user?.bankAccountsCount ?? 0,
                               "Date Joined": formatDateWithHyphen(user?.createdAt),
@@ -715,6 +790,66 @@ const UserList = () => {
                   <span>Shared Device: <b>{userStat?.data?.qualityBreakdown?.sharedDeviceCluster?.toLocaleString() || 0}</b></span>
                   <span>BVN Verified: <b>{userStat?.data?.bvnVerifiedCount?.toLocaleString() || 0}</b></span>
                 </div>
+                <div className="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top" style={{ fontSize: 12 }}>
+                  <span className="text-muted fw-medium">KYC Tiers:</span>
+                  <Badge
+                    color={kycTier === "1" ? "secondary" : "light"}
+                    className={`badge-sm ${kycTier === "1" ? "" : "text-dark border"}`}
+                    style={{ cursor: "pointer" }}
+                    onClick={() => handleKycTierFilterToggle("1")}
+                    title="Click to filter Tier 1 (Basic) users"
+                  >
+                    Tier 1: <b>{userStat?.data?.kycTiers?.tier1?.toLocaleString() || 0}</b>
+                  </Badge>
+                  <Badge
+                    color={kycTier === "2" ? "primary" : "light"}
+                    className={`badge-sm ${kycTier === "2" ? "" : "text-primary border"}`}
+                    style={{ cursor: "pointer" }}
+                    onClick={() => handleKycTierFilterToggle("2")}
+                    title="Click to filter Tier 2 (Verified) users"
+                  >
+                    Tier 2: <b>{userStat?.data?.kycTiers?.tier2?.toLocaleString() || 0}</b>
+                  </Badge>
+                  <Badge
+                    color={kycTier === "3" ? "success" : "light"}
+                    className={`badge-sm ${kycTier === "3" ? "" : "text-success border"}`}
+                    style={{ cursor: "pointer" }}
+                    onClick={() => handleKycTierFilterToggle("3")}
+                    title="Click to filter Tier 3 (Enhanced) users"
+                  >
+                    Tier 3: <b>{userStat?.data?.kycTiers?.tier3?.toLocaleString() || 0}</b>
+                  </Badge>
+                  {(userStat?.data?.tier3Status?.pending > 0 || tier3Status === "pending") && (
+                    <Badge
+                      color={tier3Status === "pending" ? "warning" : "light"}
+                      className={`badge-sm ${tier3Status === "pending" ? "" : "text-warning border"}`}
+                      style={{ cursor: "pointer" }}
+                      onClick={() => handleTier3StatusFilterToggle("pending")}
+                      title="Click to filter users with pending Tier 3 review"
+                    >
+                      T3 Pending: <b>{userStat?.data?.tier3Status?.pending?.toLocaleString() || 0}</b>
+                    </Badge>
+                  )}
+                  {(kycTier || tier3Status) && (
+                    <a
+                      href="#clear-kyc"
+                      className="text-primary ms-1"
+                      style={{ fontSize: 11 }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setSearchParams((prev) => {
+                          const next = new URLSearchParams(prev);
+                          next.delete("kycTier");
+                          next.delete("tier3Status");
+                          next.set("page", "1");
+                          return next;
+                        });
+                      }}
+                    >
+                      Clear KYC filter
+                    </a>
+                  )}
+                </div>
               </div>
             </PreviewCard>
           </Col>
@@ -880,6 +1015,16 @@ const UserList = () => {
                       </span>
                     </DataTableRow>
                     <DataTableRow size="sm">
+                      <span
+                        className="tb-tnx-head bg-white text-secondary d-inline-flex align-items-center"
+                        style={{ cursor: "pointer", userSelect: "none" }}
+                        onClick={() => handleSort("kycTier")}
+                        title="Click to sort by KYC Tier"
+                      >
+                        KYC Tier {renderSortIcon("kycTier")}
+                      </span>
+                    </DataTableRow>
+                    <DataTableRow size="sm">
                       <span className="tb-tnx-head bg-white text-secondary">BVN</span>
                     </DataTableRow>
                     <DataTableRow size="sm">
@@ -981,6 +1126,28 @@ const UserList = () => {
                               {formatTimeOnly(item.createdAt)}
                             </span>
                           </div>
+                        </DataTableRow>
+                        <DataTableRow size="sm">
+                          {(() => {
+                            const kycInfo = getKycTierInfo(item);
+                            return (
+                              <div className="d-inline-flex align-items-center gap-1 flex-wrap" title={kycInfo.title}>
+                                <Badge className="badge-sm badge-dim" color={kycInfo.color}>
+                                  {kycInfo.label}
+                                </Badge>
+                                {kycInfo.tier3State === "pending" && kycInfo.tier < 3 && (
+                                  <Badge className="badge-sm badge-dim" color="warning" title="Tier 3 KYC Pending Review">
+                                    T3 Pending
+                                  </Badge>
+                                )}
+                                {kycInfo.tier3State === "rejected" && kycInfo.tier < 3 && (
+                                  <Badge className="badge-sm badge-dim" color="danger" title="Tier 3 KYC Rejected">
+                                    T3 Rejected
+                                  </Badge>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </DataTableRow>
                         <DataTableRow size="sm">
                           {(() => {

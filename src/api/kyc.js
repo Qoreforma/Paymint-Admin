@@ -69,6 +69,25 @@ export const useGetPendingTier3Kyc = (page = 1, limit = 20) => {
   );
 };
 
+export const useGetPendingTier3KycBadge = (enabled = true) => {
+  return useQuery(
+    ["kyc-pending-tier3-badge"],
+    async () => {
+      const res = await instance.get(
+        `${BACKEND_URLS.kyc.pendingTier3}?page=1&limit=5`
+      );
+      return res?.data;
+    },
+    {
+      enabled: Boolean(enabled),
+      refetchInterval: 30000,
+      refetchOnWindowFocus: true,
+      staleTime: 20000,
+      retry: 1,
+    }
+  );
+};
+
 export const useGetTier3KycDetails = (userId) => {
   return useQuery(
     ["kyc-tier3-details", userId],
@@ -110,6 +129,7 @@ export const useReviewTier3Kyc = (userId) => {
     {
       onSuccess: () => {
         queryClient.invalidateQueries(["kyc-pending-tier3"]);
+        queryClient.invalidateQueries(["kyc-pending-tier3-badge"]);
         queryClient.invalidateQueries(["kyc-tier3-details", userId]);
         queryClient.invalidateQueries(["getSingleUser"]);
         queryClient.invalidateQueries(["getAllUsers"]);
@@ -145,6 +165,8 @@ export const useOverrideUserKycTier = (userId) => {
       ),
     {
       onSuccess: () => {
+        queryClient.invalidateQueries(["kyc-pending-tier3"]);
+        queryClient.invalidateQueries(["kyc-pending-tier3-badge"]);
         queryClient.invalidateQueries(["getSingleUser"]);
         queryClient.invalidateQueries(["getAllUsers"]);
         queryClient.invalidateQueries(["kyc-tier3-details", userId]);
