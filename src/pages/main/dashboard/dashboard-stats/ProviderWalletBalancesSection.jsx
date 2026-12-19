@@ -97,9 +97,13 @@ export default function ProviderWalletBalancesSection() {
               <Badge color="warning" pill className="px-2 py-1 text-dark" style={{ fontSize: "11px" }}>
                 {urgentCount + warningCount} Attention Needed
               </Badge>
-            ) : (
+            ) : providers.length > 0 ? (
               <Badge color="success" pill className="px-2 py-1" style={{ fontSize: "11px" }}>
                 All Healthy
+              </Badge>
+            ) : (
+              <Badge color="light" pill className="px-2 py-1 text-muted border" style={{ fontSize: "11px" }}>
+                None Monitored
               </Badge>
             )}
           </h5>
@@ -211,7 +215,7 @@ export default function ProviderWalletBalancesSection() {
         </div>
       ) : providers.length === 0 ? (
         <div className="p-4 bg-white rounded-3 border text-center text-muted">
-          No active bill payment providers found.
+          No providers currently have balance monitoring enabled. Enable monitoring for desired providers under Service Providers.
         </div>
       ) : (
         <div className="provider-balance-grid">

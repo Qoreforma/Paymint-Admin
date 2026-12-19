@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Card, Nav, NavItem, NavLink, TabContent, TabPane } from "reactstrap";
+import React, { useState } from "react";
+import { Nav, NavItem, NavLink, TabContent, TabPane } from "reactstrap";
 import {
   Block,
   BlockBetween,
@@ -7,12 +7,10 @@ import {
   BlockHead,
   BlockHeadContent,
   BlockTitle,
-  Button,
   Icon,
 } from "../../../../components/Component";
 import Content from "../../../../layout/content/Content";
 import Head from "../../../../layout/head/Head";
-import UserProfileAside from "../settings/UserProfileAside";
 import RewardTiers from "./RewardTiers";
 import QualificationRules from "./QualificationRules";
 import SpinAnalytics from "./SpinAnalytics";
@@ -26,8 +24,6 @@ import "./spin-rewards.css";
 
 const SpinRewardsPage = () => {
   const { hasPermission } = usePermission();
-  const [sm, updateSm] = useState(false);
-  const [mobileView, setMobileView] = useState(false);
   const [activeTab, setActiveTab] = useState("analytics");
 
   const { data: settingsData, isLoading: settingsLoading } = useGetAppSettings();
@@ -39,97 +35,27 @@ const SpinRewardsPage = () => {
     toggleFlag(!isRewardSystemEnabled);
   };
 
-  // const handleWipeProgress = () => {
-  //   if (window.confirm("WARNING: This will permanently delete ALL Spin & Win tickets, results, and payouts for ALL users. Reward Tiers and Wheels will NOT be deleted. Core User balances will NOT be affected. Are you absolutely sure you want to reset all test progress?")) {
-  //     wipeProgress();
-  //   }
-  // };
-
-  const viewChange = () => {
-    if (window.innerWidth < 990) {
-      setMobileView(true);
-    } else {
-      setMobileView(false);
-      updateSm(false);
-    }
-  };
-
-  useEffect(() => {
-    viewChange();
-    window.addEventListener("load", viewChange);
-    window.addEventListener("resize", viewChange);
-    const header = document.getElementsByClassName("nk-header")[0];
-    if (header) {
-      header.addEventListener("click", function () {
-        updateSm(false);
-      });
-    }
-    return () => {
-      window.removeEventListener("resize", viewChange);
-      window.removeEventListener("load", viewChange);
-    };
-  }, []);
-
   return (
     <React.Fragment>
       <Head title="Spin & Win Reward System"></Head>
       <Content>
-        <Card>
-          <div className="card-aside-wrap">
-            <div
-              className={`card-aside card-aside-left user-aside toggle-slide toggle-slide-left toggle-break-lg ${sm ? "content-active" : ""
-                }`}
-            >
-              <UserProfileAside updateSm={updateSm} sm={sm} />
-            </div>
+        {/* Page Header */}
+        <BlockHead size="sm">
+          <BlockBetween>
+            <BlockHeadContent>
+              <BlockTitle page tag="h3">Spin &amp; Win Rewards</BlockTitle>
+              <BlockDes className="text-soft">
+                <p>
+                  Configure milestone-based reward tiers, odds-guaranteed spin wheels,
+                  inspect win distributions, and monitor payout fulfillment.
+                </p>
+              </BlockDes>
+            </BlockHeadContent>
+          </BlockBetween>
+        </BlockHead>
 
-            <div className="card-inner card-inner-lg">
-              {sm && mobileView && (
-                <div className="toggle-overlay" onClick={() => updateSm(!sm)}></div>
-              )}
-
-              {/* Page Header */}
-              <BlockHead size="lg">
-                <BlockBetween>
-                  <BlockHeadContent>
-                    <BlockTitle tag="h4">Spin & Win Rewards</BlockTitle>
-                    <BlockDes>
-                      <p>
-                        Configure milestone-based reward tiers, odds-guaranteed spin wheels,
-                        inspect win distributions, and monitor payout fulfillment.
-                      </p>
-                    </BlockDes>
-                  </BlockHeadContent>
-                  <BlockHeadContent>
-                    <div className="toggle-wrap nk-block-tools-toggle">
-                      <Button
-                        className={`btn-icon btn-trigger toggle-expand me-n1 ${sm ? "active" : ""}`}
-                        onClick={() => updateSm(!sm)}
-                      >
-                        <Icon name="menu-alt-r"></Icon>
-                      </Button>
-                      {/* <div className={`toggle-expand-content ${sm ? "expanded" : ""}`}>
-                        <ul className="nk-block-tools g-3">
-                          <li className="nk-block-tools-opt">
-                            <Button
-                              color="danger"
-                              outline
-                              onClick={handleWipeProgress}
-                              disabled={isWiping}
-                            >
-                              <Icon name="trash" />
-                              <span>{isWiping ? "Wiping..." : "Reset All Progress"}</span>
-                            </Button>
-                          </li>
-                        </ul>
-                      </div> */}
-                    </div>
-                  </BlockHeadContent>
-                </BlockBetween>
-              </BlockHead>
-
-              {/* Global Feature Flag Card */}
-              <Block className="mb-4">
+        {/* Global Feature Flag Card */}
+        <Block className="mb-4">
                 <div
                   className={`card card-bordered p-3 ${isRewardSystemEnabled
                     ? "border-success bg-success-dim"
@@ -221,23 +147,22 @@ const SpinRewardsPage = () => {
               </Nav>
 
               {/* Tab Content */}
-              <TabContent activeTab={activeTab}>
-                <TabPane tabId="analytics">
-                  <SpinAnalytics />
-                </TabPane>
-                <TabPane tabId="tiers">
-                  <RewardTiers />
-                </TabPane>
-                <TabPane tabId="rules">
-                  <QualificationRules />
-                </TabPane>
-                <TabPane tabId="payouts">
-                  <PayoutQueue />
-                </TabPane>
-              </TabContent>
-            </div>
-          </div>
-        </Card>
+              <Block>
+                <TabContent activeTab={activeTab}>
+                  <TabPane tabId="analytics">
+                    <SpinAnalytics />
+                  </TabPane>
+                  <TabPane tabId="tiers">
+                    <RewardTiers />
+                  </TabPane>
+                  <TabPane tabId="rules">
+                    <QualificationRules />
+                  </TabPane>
+                  <TabPane tabId="payouts">
+                    <PayoutQueue />
+                  </TabPane>
+                </TabContent>
+              </Block>
       </Content>
     </React.Fragment>
   );

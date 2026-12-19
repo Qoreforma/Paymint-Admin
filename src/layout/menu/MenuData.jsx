@@ -239,21 +239,20 @@ const menu = [
   },
   {
     icon: "shield-check",
-    text: "KYC Verifications",
-    link: "/kyc-verifications",
-    permission: "users.view",
-  },
-  {
-    icon: "award-fill",
-    text: "Activity Rewards",
-    link: "/activity-rewards",
+    text: "KYC Management",
     permission: "all",
-  },
-  {
-    icon: "trophy-fill",
-    text: "Leaderboard & Leagues",
-    link: "/leaderboard",
-    permission: "all",
+    subMenu: [
+      {
+        text: "KYC Verifications",
+        link: "/kyc-verifications",
+        permission: "users.view",
+      },
+      {
+        text: "Tiers & Limits",
+        link: "/kyc-tiers",
+        permission: "all",
+      },
+    ],
   },
   {
     icon: "user-alt-fill",
@@ -273,6 +272,29 @@ const menu = [
   //   link: "/referral-management",
   //   permission: "all",
   // },
+
+  {
+    heading: "Rewards & Engagement",
+    show: "all",
+  },
+  {
+    icon: "award-fill",
+    text: "Activity Rewards",
+    link: "/activity-rewards",
+    permission: "all",
+  },
+  {
+    icon: "trophy-fill",
+    text: "Leaderboard & Leagues",
+    link: "/leaderboard",
+    permission: "all",
+  },
+  {
+    icon: "curve-down-right",
+    text: "Spin & Win Rewards",
+    link: "/spin-rewards",
+    permission: "all",
+  },
 
   {
     heading: "Support & Help Desk",
@@ -315,15 +337,20 @@ const menu = [
   },
   {
     icon: "inbox-fill",
-    text: "Announcement",
-    link: "/announcement",
+    text: "Announcements",
     permission: "alerts.view",
-  },
-  {
-    icon: "bell-fill",
-    text: "In-App Notifications",
-    link: "/in-app-notifications",
-    permission: "alerts.view",
+    subMenu: [
+      {
+        text: "Broadcasts & Schedules",
+        link: "/announcement",
+        permission: "alerts.view",
+      },
+      {
+        text: "In-App Notifications",
+        link: "/in-app-notifications",
+        permission: "alerts.view",
+      },
+    ],
   },
   {
     icon: "view-x7",
@@ -457,18 +484,6 @@ const menu = [
   //   text: "Account",
   //   link: "/account settings",
   // },
-  {
-    icon: "curve-down-right",
-    text: "Spin & Win Rewards",
-    link: "/settings/spin-rewards",
-    permission: "all",
-  },
-  {
-    icon: "shield-check",
-    text: "KYC Tiers & Limits",
-    link: "/settings/kyc-tiers",
-    permission: "all",
-  },
   {
     icon: "opt-alt-fill",
     text: "Settings",

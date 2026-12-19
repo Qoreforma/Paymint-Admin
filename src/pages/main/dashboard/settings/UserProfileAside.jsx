@@ -136,15 +136,6 @@ const UserProfileAside = ({ updateSm, sm }) => {
           )}
           <li onClick={() => updateSm(false)}>
             <Link
-              to="/settings/kyc-tiers"
-              className={location.pathname === `/settings/kyc-tiers` ? "active" : ""}
-            >
-              <Icon name="shield-check"></Icon>
-              <span>KYC Tiers & Limits</span>
-            </Link>
-          </li>
-          <li onClick={() => updateSm(false)}>
-            <Link
               to="/settings/general-rates"
               className={location.pathname === `/settings/general-rates` ? "active" : ""}
             >
@@ -186,17 +177,6 @@ const UserProfileAside = ({ updateSm, sm }) => {
               >
                 <Icon name="user"></Icon>
                 <span>Referral bonus</span>
-              </Link>
-            </li>
-          )}
-          {(hasPermission("spin_rewards.view") || hasPermission("all")) && (
-            <li onClick={() => updateSm(false)}>
-              <Link
-                to="/settings/spin-rewards"
-                className={location.pathname === `/settings/spin-rewards` ? "active" : ""}
-              >
-                <Icon name="curve-down-right"></Icon>
-                <span>Spin & Win Rewards</span>
               </Link>
             </li>
           )}

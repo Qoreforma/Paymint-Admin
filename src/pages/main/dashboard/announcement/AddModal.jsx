@@ -183,6 +183,8 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
   }, [formData]);
 
   const targetType = watch("target");
+  const targetValue = targetType?.value || targetType || "";
+  const isSpecificTarget = targetValue === "specific";
   const isScheduled = watch("schedule", true);
   const dispatchDateValue = watch("dispatchDate");
   const channels = watch("channels") || [];
@@ -199,7 +201,7 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
     : "";
 
   useEffect(() => {
-    if (!modal || !hasPush || (isScheduled && !dispatchDateValue)) {
+    if (!modal || !hasPush || isSpecificTarget || (isScheduled && !dispatchDateValue)) {
       setClashInfo(null);
       return undefined;
     }
@@ -214,6 +216,7 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
               : dispatchDateValue
             : new Date().toISOString(),
           channels: channelKey ? channelKey.split(",") : [],
+          ...(targetValue ? { target: targetValue } : {}),
           ...(isEdit && formData?._id ? { excludeAlertId: formData._id } : {}),
           bypassClashGuard,
         });
@@ -231,7 +234,7 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [modal, hasPush, isScheduled, dispatchDateValue, bypassClashGuard, checkClash, channelKey, isEdit, formData?._id]);
+  }, [modal, hasPush, isSpecificTarget, targetValue, isScheduled, dispatchDateValue, bypassClashGuard, checkClash, channelKey, isEdit, formData?._id]);
 
   // Handle channel change to enforce Email alone rule
   const handleChannelChange = (selectedOptions) => {
@@ -615,7 +618,7 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
                 </div>
               </Col>
 
-              {hasPush && (
+              {hasPush && !isSpecificTarget && (
                 <Col md="6">
                   <div className="form-group">
                     <label className="form-label d-block">Clash Guard Override</label>
@@ -637,7 +640,16 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
                 </Col>
               )}
 
-              {hasPush && (isCheckingClash || clashInfo) && (
+              {hasPush && isSpecificTarget && (
+                <Col size="12">
+                  <div className="alert alert-info py-2 px-3 small mb-0">
+                    Individual push (Specific Users) is exempt from broadcast caps and will not
+                    block scheduled campaigns.
+                  </div>
+                </Col>
+              )}
+
+              {hasPush && !isSpecificTarget && (isCheckingClash || clashInfo) && (
                 <Col size="12">
                   {isCheckingClash ? (
                     <div className="alert alert-light border py-2 px-3 small mb-0">

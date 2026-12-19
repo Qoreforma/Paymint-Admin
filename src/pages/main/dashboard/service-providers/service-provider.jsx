@@ -49,6 +49,7 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
   const { mutate: updateSettings, isLoading: isSavingSettings } = useUpdateProviderBalanceSettings();
   const logs = logsResponse?.data || [];
 
+  const [isBalanceCheckEnabled, setIsBalanceCheckEnabled] = useState(Boolean(provider.isBalanceCheckEnabled));
   const [isAlertsPaused, setIsAlertsPaused] = useState(Boolean(provider.isBalanceAlertsPaused));
   const [showSettings, setShowSettings] = useState(false);
   const [warningVal, setWarningVal] = useState(provider.balanceThresholds?.warning ?? "");
@@ -56,16 +57,22 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
   const [criticalVal, setCriticalVal] = useState(provider.balanceThresholds?.critical ?? "");
 
   useEffect(() => {
+    setIsBalanceCheckEnabled(Boolean(provider.isBalanceCheckEnabled));
     setIsAlertsPaused(Boolean(provider.isBalanceAlertsPaused));
     setWarningVal(provider.balanceThresholds?.warning ?? "");
     setUrgentVal(provider.balanceThresholds?.urgent ?? "");
     setCriticalVal(provider.balanceThresholds?.critical ?? "");
-  }, [provider.code, provider.isBalanceAlertsPaused, provider.balanceThresholds]);
+  }, [provider.code, provider.isBalanceCheckEnabled, provider.isBalanceAlertsPaused, provider.balanceThresholds]);
 
   const directCheckProviders = ["vtung", "vtu.ng", "smeplug", "quicklysim", "pairgate", "bigisub", "coolsub"];
   const canCheckDirectly = directCheckProviders.includes(code);
 
+  const isMonitoringEnabled = Boolean(provider.isBalanceCheckEnabled);
   const isMuted = Boolean(isAlertsPaused);
+
+  const handleToggleBalanceCheck = (e) => {
+    setIsBalanceCheckEnabled(e.target.checked);
+  };
 
   const handleTogglePause = (e) => {
     setIsAlertsPaused(e.target.checked);
@@ -83,6 +90,7 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
       {
         code,
         payload: {
+          isBalanceCheckEnabled,
           isBalanceAlertsPaused,
           balanceThresholds: thresholdsPayload,
         },
@@ -91,6 +99,7 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
         onSuccess: () => {
           if (onUpdateProviderData) {
             onUpdateProviderData({
+              isBalanceCheckEnabled,
               isBalanceAlertsPaused,
               balanceThresholds: {
                 warning: thresholdsPayload.warning ?? undefined,
@@ -135,16 +144,26 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
           <div className="h-auto">
             <div className="d-flex align-items-center gap-2 flex-wrap h-auto mb-1">
               <span className="fw-bold text-dark fs-15px">Upstream Wallet Liquidity</span>
-              {getStatusBadge(provider.balanceStatus)}
-              {isMuted && (
-                <span className="badge badge-dim bg-secondary" title="Email and Slack low balance alerts muted">
-                  <Icon name="bell-off" className="me-1" />
-                  Alerts Muted
+              {!isMonitoringEnabled ? (
+                <span className="badge badge-dim bg-secondary" title="Balance checking and dashboard tracking are disabled for this provider">
+                  Monitoring Off
                 </span>
+              ) : (
+                <>
+                  {getStatusBadge(provider.balanceStatus)}
+                  {isMuted && (
+                    <span className="badge badge-dim bg-secondary" title="Email and Slack low balance alerts muted">
+                      <Icon name="bell-off" className="me-1" />
+                      Alerts Muted
+                    </span>
+                  )}
+                </>
               )}
             </div>
             <div className="text-muted" style={{ fontSize: "11px", lineHeight: "1.3" }}>
-              Tracked via {provider.balanceSource === "api_poll" ? "Dedicated Upstream Endpoint" : "Live Transaction Responses"}
+              {isMonitoringEnabled
+                ? `Tracked via ${provider.balanceSource === "api_poll" ? "Dedicated Upstream Endpoint" : "Live Transaction Responses"}`
+                : "Not monitored by cron or shown on the Dashboard"}
             </div>
           </div>
 
@@ -154,13 +173,13 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
               className="btn btn-sm btn-white bg-white border shadow-sm d-inline-flex align-items-center gap-1.5 h-auto"
               onClick={() => setShowSettings(!showSettings)}
               style={{ fontSize: "12px", fontWeight: 600, padding: "6px 12px", minHeight: "34px", borderRadius: "6px" }}
-              title="Configure custom alert thresholds"
+              title="Configure balance monitoring and custom alert thresholds"
             >
               <Icon name="setting" className="text-primary" />
-              <span>{showSettings ? "Close Settings" : "Alert Settings"}</span>
+              <span>{showSettings ? "Close Settings" : "Balance Settings"}</span>
             </button>
 
-            {canCheckDirectly && (
+            {canCheckDirectly && isMonitoringEnabled && (
               <button
                 type="button"
                 className="btn btn-sm btn-primary shadow-sm d-inline-flex align-items-center gap-1.5 h-auto"
@@ -180,8 +199,20 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
         </div>
       </div>
 
+      {/* Monitoring Disabled Banner */}
+      {!isMonitoringEnabled && (
+        <div className="alert alert-secondary py-1.5 px-3 mb-3 d-flex align-items-center justify-content-between" style={{ fontSize: "11px", borderRadius: "6px" }}>
+          <div className="d-flex align-items-center gap-2">
+            <Icon name="info" className="fs-14px" />
+            <span>
+              <strong>Balance Monitoring Disabled:</strong> This provider is excluded from automatic balance checks and Dashboard balance cards. Open <strong>Balance Settings</strong> to enable it.
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Muted Notification Banner */}
-      {isAlertsPaused && (
+      {isMonitoringEnabled && isAlertsPaused && (
         <div className="alert alert-warning py-1.5 px-3 mb-3 d-flex align-items-center justify-content-between" style={{ fontSize: "11px", borderRadius: "6px" }}>
           <div className="d-flex align-items-center gap-2">
             <Icon name="bell-off" className="fs-14px" />
@@ -208,6 +239,32 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
           </div>
 
           <form onSubmit={handleSaveThresholds}>
+            <div className="d-flex align-items-center justify-content-between p-3 mb-2 bg-light rounded-2 border">
+              <div>
+                <div className="fw-bold text-dark" style={{ fontSize: "12px" }}>
+                  Enable Wallet Balance Monitoring
+                </div>
+                <div className="text-muted" style={{ fontSize: "11px", marginTop: "2px" }}>
+                  Poll/track this provider&apos;s balance and show it on the Dashboard. Keep off for payment or unmonitored providers. Click &quot;Save Settings&quot; below to apply.
+                </div>
+              </div>
+              <div className="custom-control custom-switch">
+                <input
+                  type="checkbox"
+                  className="custom-control-input"
+                  id={`enable-balance-check-${code}`}
+                  checked={isBalanceCheckEnabled}
+                  onChange={handleToggleBalanceCheck}
+                  disabled={isSavingSettings}
+                />
+                <label className="custom-control-label" htmlFor={`enable-balance-check-${code}`}>
+                  <span className={`fw-bold ms-1 ${isBalanceCheckEnabled ? "text-success" : "text-muted"}`} style={{ fontSize: "12px" }}>
+                    {isBalanceCheckEnabled ? "Monitored" : "Disabled"}
+                  </span>
+                </label>
+              </div>
+            </div>
+
             <div className="d-flex align-items-center justify-content-between p-3 mb-3 bg-light rounded-2 border">
               <div>
                 <div className="fw-bold text-dark" style={{ fontSize: "12px" }}>
@@ -489,6 +546,7 @@ const ServiceProviders = () => {
     balanceStatus: "healthy",
     balanceSource: "api_poll",
     lastBalanceCheckedAt: null,
+    isBalanceCheckEnabled: false,
     isBalanceAlertsPaused: false,
     balanceThresholds: {},
   });
@@ -553,6 +611,7 @@ const ServiceProviders = () => {
           balanceStatus: item?.balanceStatus || "healthy",
           balanceSource: item?.balanceSource || "api_poll",
           lastBalanceCheckedAt: item?.lastBalanceCheckedAt,
+          isBalanceCheckEnabled: Boolean(item?.isBalanceCheckEnabled),
           isBalanceAlertsPaused: item?.isBalanceAlertsPaused || false,
           balanceThresholds: item?.balanceThresholds || {},
         });
@@ -859,42 +918,52 @@ const ServiceProviders = () => {
                               <span className="text-capitalize"> {item?.serviceType.length}</span>
                             </DataTableRow>
                             <DataTableRow size="md">
-                              <div style={{ display: "flex", flexDirection: "column", gap: "5px", padding: "4px 0", minWidth: "120px" }}>
-                                <div className="fw-bold text-dark" style={{ fontSize: "13px", lineHeight: "1.2", letterSpacing: "-0.2px" }}>
-                                  {formatter(item?.balanceCurrency || "NGN").format(item?.currentBalance || 0)}
+                              {Boolean(item?.isBalanceCheckEnabled) ? (
+                                <div style={{ display: "flex", flexDirection: "column", gap: "5px", padding: "4px 0", minWidth: "120px" }}>
+                                  <div className="fw-bold text-dark" style={{ fontSize: "13px", lineHeight: "1.2", letterSpacing: "-0.2px" }}>
+                                    {formatter(item?.balanceCurrency || "NGN").format(item?.currentBalance || 0)}
+                                  </div>
+                                  <div className="d-flex align-items-center gap-1 flex-wrap" style={{ lineHeight: "1" }}>
+                                    {Boolean(item?.isBalanceAlertsPaused) && (
+                                      <span
+                                        className="badge badge-dim bg-light text-muted border"
+                                        style={{ fontSize: "9px", padding: "1px 5px", lineHeight: "1.2", whiteSpace: "nowrap" }}
+                                        title="Low-balance alerts paused for this provider"
+                                      >
+                                        🔕 Muted
+                                      </span>
+                                    )}
+                                    {item?.balanceStatus === "critical" ? (
+                                      <span className="badge badge-dim bg-danger" style={{ fontSize: "10px", padding: "1px 6px", lineHeight: "1.2", whiteSpace: "nowrap" }}>
+                                        Critical (&lt;₦2k)
+                                      </span>
+                                    ) : item?.balanceStatus === "urgent" ? (
+                                      <span className="badge badge-dim bg-warning" style={{ fontSize: "10px", padding: "1px 6px", lineHeight: "1.2", whiteSpace: "nowrap" }}>
+                                        Urgent (&lt;₦5k)
+                                      </span>
+                                    ) : item?.balanceStatus === "warning" ? (
+                                      <span className="badge badge-dim bg-info" style={{ fontSize: "10px", padding: "1px 6px", lineHeight: "1.2", whiteSpace: "nowrap" }}>
+                                        Low (&lt;₦10k)
+                                      </span>
+                                    ) : (
+                                      <span className="badge badge-dim bg-success" style={{ fontSize: "10px", padding: "1px 6px", lineHeight: "1.2", whiteSpace: "nowrap" }}>
+                                        Healthy
+                                      </span>
+                                    )}
+                                    <span className="badge badge-dim bg-light text-muted" style={{ fontSize: "9px", padding: "1px 4px", lineHeight: "1.2", whiteSpace: "nowrap" }}>
+                                      {item?.balanceSource === "transaction_meta" ? "Txn" : "API"}
+                                    </span>
+                                  </div>
                                 </div>
-                                <div className="d-flex align-items-center gap-1 flex-wrap" style={{ lineHeight: "1" }}>
-                                  {Boolean(item?.isBalanceAlertsPaused) && (
-                                    <span
-                                      className="badge badge-dim bg-light text-muted border"
-                                      style={{ fontSize: "9px", padding: "1px 5px", lineHeight: "1.2", whiteSpace: "nowrap" }}
-                                      title="Low-balance alerts paused for this provider"
-                                    >
-                                      🔕 Muted
-                                    </span>
-                                  )}
-                                  {item?.balanceStatus === "critical" ? (
-                                    <span className="badge badge-dim bg-danger" style={{ fontSize: "10px", padding: "1px 6px", lineHeight: "1.2", whiteSpace: "nowrap" }}>
-                                      Critical (&lt;₦2k)
-                                    </span>
-                                  ) : item?.balanceStatus === "urgent" ? (
-                                    <span className="badge badge-dim bg-warning" style={{ fontSize: "10px", padding: "1px 6px", lineHeight: "1.2", whiteSpace: "nowrap" }}>
-                                      Urgent (&lt;₦5k)
-                                    </span>
-                                  ) : item?.balanceStatus === "warning" ? (
-                                    <span className="badge badge-dim bg-info" style={{ fontSize: "10px", padding: "1px 6px", lineHeight: "1.2", whiteSpace: "nowrap" }}>
-                                      Low (&lt;₦10k)
-                                    </span>
-                                  ) : (
-                                    <span className="badge badge-dim bg-success" style={{ fontSize: "10px", padding: "1px 6px", lineHeight: "1.2", whiteSpace: "nowrap" }}>
-                                      Healthy
-                                    </span>
-                                  )}
-                                  <span className="badge badge-dim bg-light text-muted" style={{ fontSize: "9px", padding: "1px 4px", lineHeight: "1.2", whiteSpace: "nowrap" }}>
-                                    {item?.balanceSource === "transaction_meta" ? "Txn" : "API"}
-                                  </span>
-                                </div>
-                              </div>
+                              ) : (
+                                <span
+                                  className="badge badge-dim bg-light text-muted border"
+                                  style={{ fontSize: "10px", padding: "2px 7px", whiteSpace: "nowrap" }}
+                                  title="Click provider row to enable balance monitoring"
+                                >
+                                  Monitoring Off
+                                </span>
+                              )}
                             </DataTableRow>
                             <DataTableRow size="md">
                               <span>{formatDateWithHyphen(item.createdAt)}</span>

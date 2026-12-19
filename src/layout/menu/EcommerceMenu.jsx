@@ -370,11 +370,21 @@ const Menu = ({ sidebarToggle, mobileView }) => {
           }),
         };
       }
-      if (item.text === "KYC Verifications") {
+      if (item.text === "KYC Management") {
         return {
           ...item,
           badge: pendingKycCount > 0 ? pendingKycCount : undefined,
           badgeColor: "bg-danger text-white rounded-pill ms-auto px-2",
+          subMenu: item.subMenu?.map((subItem) => {
+            if (subItem.text === "KYC Verifications") {
+              return {
+                ...subItem,
+                badge: pendingKycCount > 0 ? pendingKycCount : undefined,
+                badgeColor: "bg-danger text-white rounded-pill ms-auto px-2",
+              };
+            }
+            return subItem;
+          }),
         };
       }
       return item;

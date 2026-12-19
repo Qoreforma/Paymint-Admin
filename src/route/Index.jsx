@@ -37,7 +37,7 @@ import UserDetailsPage from "../pages/main/dashboard/users/UserDetails";
 import UserList from "../pages/main/dashboard/users/UserList";
 import ProtectedRoute from "./ProtectedRoute";
 
-import { RouterProvider, createBrowserRouter, createRoutesFromElements } from "react-router-dom";
+import { Navigate, RouterProvider, createBrowserRouter, createRoutesFromElements } from "react-router-dom";
 import ChangePassword from "../pages/auth/ChangePassword";
 import AnnouncementPage from "../pages/main/dashboard/announcement/announcement";
 import InAppNotificationPage from "../pages/main/dashboard/in-app-notifications/InAppNotificationList";
@@ -196,8 +196,10 @@ const routes = (
 
           <Route path="user-management" element={<UserList />}></Route>
           <Route path="kyc-verifications" element={<KycVerificationsPage />} />
+          <Route path="kyc-tiers" element={<KycTiersConfigPage />} />
           <Route path="activity-rewards" element={<ActivityRewardsPage />} />
           <Route path="leaderboard" element={<LeaderboardAdminPage />} />
+          <Route path="spin-rewards" element={<SpinRewardsPage />} />
           <Route path="user-details/:userId" element={<UserDetailsPage />}></Route>
           <Route path="admin-management" element={<AdminList />}></Route>
           <Route path="roles-management" element={<RolesList />}></Route>
@@ -221,12 +223,12 @@ const routes = (
             <Route path="email-banners" element={<EmailBannersPage />} />
             <Route path="support" element={<SupportPage />} />
             <Route path="referral-bonus" element={<ReferralBonusPage />} />
-            <Route path="spin-rewards" element={<SpinRewardsPage />} />
+            <Route path="spin-rewards" element={<Navigate to="/spin-rewards" replace />} />
             <Route path="trade-bonus" element={<TradeBonusPage />} />
             <Route path="cashbacks" element={<CashbacksMasterPage />} />
             <Route path="cache-management" element={<CacheManagementPage />} />
             <Route path="airtime-cash-config" element={<AirtimeCashConfigPage />} />
-            <Route path="kyc-tiers" element={<KycTiersConfigPage />} />
+            <Route path="kyc-tiers" element={<Navigate to="/kyc-tiers" replace />} />
           </Route>
         </Route>
       </Route>

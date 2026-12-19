@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import { Card, Modal, ModalBody, Badge, Input, Spinner, Alert } from "reactstrap";
 import { useGetKycConfigs, useUpdateKycConfig } from "../../../../api/kyc";
 import {
@@ -15,14 +16,12 @@ import {
 } from "../../../../components/Component";
 import Content from "../../../../layout/content/Content";
 import Head from "../../../../layout/head/Head";
-import UserProfileAside from "./UserProfileAside";
 import { formatter } from "../../../../utils/Utils";
 import { usePermission } from "../../../../utils/usePermission";
 import LoadingSpinner from "../../../components/spinner";
 
 const KycTiersConfigPage = () => {
   const { hasPermission } = usePermission();
-  const [sm, updateSm] = useState(false);
   const [modal, setModal] = useState(false);
   const [selectedTier, setSelectedTier] = useState(null);
   const [validationError, setValidationError] = useState("");
@@ -124,101 +123,100 @@ const KycTiersConfigPage = () => {
     <React.Fragment>
       <Head title="KYC Tiers & Limits Configuration" />
       <Content>
-        <Card className="card-bordered">
-          <div className="card-aside-wrap">
-            <div className="card-inner card-inner-lg">
-              <BlockHead size="lg">
-                <BlockBetween>
-                  <BlockHeadContent>
-                    <BlockTitle tag="h4">KYC Tiers & Limits Configuration</BlockTitle>
-                    <BlockDes>
-                      <p>
-                        Configure transactional boundaries and daily limits across user verification tiers.
-                        All limits strictly protect user outflows and temporary deposits.
-                      </p>
-                    </BlockDes>
-                  </BlockHeadContent>
-                </BlockBetween>
-              </BlockHead>
+        <BlockHead size="sm">
+          <BlockBetween>
+            <BlockHeadContent>
+              <BlockTitle page tag="h3">KYC Tiers &amp; Limits Configuration</BlockTitle>
+              <BlockDes className="text-soft">
+                <p>
+                  Configure transactional boundaries and daily limits across user verification tiers.
+                  All limits strictly protect user outflows and temporary deposits.
+                </p>
+              </BlockDes>
+            </BlockHeadContent>
+            <BlockHeadContent>
+              <Link to="/kyc-verifications" className="btn btn-light btn-outline-light bg-white border">
+                <Icon name="shield-check" className="me-1" />
+                <span>KYC Verifications Queue</span>
+              </Link>
+            </BlockHeadContent>
+          </BlockBetween>
+        </BlockHead>
 
-              {isLoading ? (
-                <LoadingSpinner />
-              ) : (
-                <Block>
-                  <Row className="g-gs">
-                    {configs.map((item) => (
-                      <Col key={item._id || item.tier} md="12">
-                        <Card className="card-bordered">
-                          <div className="card-inner">
-                            <div className="d-flex justify-content-between align-items-center mb-3">
-                              <div className="d-flex align-items-center gap-2">
-                                <div className="user-avatar bg-primary-dim sm">
-                                  <Icon name="shield-check" />
-                                </div>
-                                <div>
-                                  <h5 className="title mb-0">Tier {item.tier} Configuration</h5>
-                                  <span className="sub-text text-muted small">{getTierRequirements(item.tier)}</span>
-                                </div>
-                              </div>
-                              <div className="d-flex align-items-center gap-2">
-                                {getTierBadge(item.tier)}
-                                <Badge color={item.isActive ? "success" : "danger"} className="badge-dot ms-2">
-                                  {item.isActive ? "Active" : "Inactive"}
-                                </Badge>
-                                {hasPermission("app_settings.update") || hasPermission("all") ? (
-                                  <Button
-                                    color="primary"
-                                    size="sm"
-                                    outline
-                                    className="ms-2"
-                                    onClick={() => handleEditClick(item)}
-                                  >
-                                    <Icon name="edit" className="me-1" />
-                                    <span>Edit Limits</span>
-                                  </Button>
-                                ) : null}
-                              </div>
-                            </div>
-
-                            <Row className="gy-3 gx-4 mt-2">
-                              <Col sm="6" md="4">
-                                <span className="sub-text">Single Withdrawal Limit</span>
-                                <span className="lead-text fs-16px text-primary">
-                                  {formatter("NGN").format(item.singleWithdrawalLimit ?? 0)}
-                                </span>
-                              </Col>
-                              <Col sm="6" md="4">
-                                <span className="sub-text">Daily Withdrawal Limit</span>
-                                <span className="lead-text fs-16px text-success">
-                                  {formatter("NGN").format(item.dailyWithdrawalLimit ?? 0)}
-                                </span>
-                              </Col>
-                              <Col sm="6" md="4">
-                                <span className="sub-text">Daily Deposit Limit (Temp Accounts)</span>
-                                <span className="lead-text fs-16px text-info">
-                                  {formatter("NGN").format(item.dailyDepositLimit ?? 0)}
-                                </span>
-                              </Col>
-                            </Row>
-
-                            {item.description && (
-                              <div className="mt-3 pt-2 border-top">
-                                <span className="sub-text small text-muted">
-                                  <strong>Description:</strong> {item.description}
-                                </span>
-                              </div>
-                            )}
+        {isLoading ? (
+          <LoadingSpinner />
+        ) : (
+          <Block>
+            <Row className="g-gs">
+              {configs.map((item) => (
+                <Col key={item._id || item.tier} md="12">
+                  <Card className="card-bordered">
+                    <div className="card-inner">
+                      <div className="d-flex justify-content-between align-items-center mb-3">
+                        <div className="d-flex align-items-center gap-2">
+                          <div className="user-avatar bg-primary-dim sm">
+                            <Icon name="shield-check" />
                           </div>
-                        </Card>
-                      </Col>
-                    ))}
-                  </Row>
-                </Block>
-              )}
-            </div>
-            <UserProfileAside updateSm={updateSm} sm={sm} />
-          </div>
-        </Card>
+                          <div>
+                            <h5 className="title mb-0">Tier {item.tier} Configuration</h5>
+                            <span className="sub-text text-muted small">{getTierRequirements(item.tier)}</span>
+                          </div>
+                        </div>
+                        <div className="d-flex align-items-center gap-2">
+                          {getTierBadge(item.tier)}
+                          <Badge color={item.isActive ? "success" : "danger"} className="badge-dot ms-2">
+                            {item.isActive ? "Active" : "Inactive"}
+                          </Badge>
+                          {hasPermission("app_settings.update") || hasPermission("all") ? (
+                            <Button
+                              color="primary"
+                              size="sm"
+                              outline
+                              className="ms-2"
+                              onClick={() => handleEditClick(item)}
+                            >
+                              <Icon name="edit" className="me-1" />
+                              <span>Edit Limits</span>
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <Row className="gy-3 gx-4 mt-2">
+                        <Col sm="6" md="4">
+                          <span className="sub-text">Single Withdrawal Limit</span>
+                          <span className="lead-text fs-16px text-primary">
+                            {formatter("NGN").format(item.singleWithdrawalLimit ?? 0)}
+                          </span>
+                        </Col>
+                        <Col sm="6" md="4">
+                          <span className="sub-text">Daily Withdrawal Limit</span>
+                          <span className="lead-text fs-16px text-success">
+                            {formatter("NGN").format(item.dailyWithdrawalLimit ?? 0)}
+                          </span>
+                        </Col>
+                        <Col sm="6" md="4">
+                          <span className="sub-text">Daily Deposit Limit (Temp Accounts)</span>
+                          <span className="lead-text fs-16px text-info">
+                            {formatter("NGN").format(item.dailyDepositLimit ?? 0)}
+                          </span>
+                        </Col>
+                      </Row>
+
+                      {item.description && (
+                        <div className="mt-3 pt-2 border-top">
+                          <span className="sub-text small text-muted">
+                            <strong>Description:</strong> {item.description}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                </Col>
+              ))}
+            </Row>
+          </Block>
+        )}
 
         {/* EDIT LIMITS MODAL */}
         <Modal isOpen={modal} toggle={() => setModal(false)} className="modal-dialog-centered" size="md">

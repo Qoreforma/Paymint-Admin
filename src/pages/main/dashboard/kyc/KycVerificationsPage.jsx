@@ -117,7 +117,7 @@ const KycVerificationsPage = () => {
                   <Icon name="reload" className="me-1" />
                   <span>Refresh Queue</span>
                 </Button>
-                <Link to="/settings/kyc-tiers" className="btn btn-primary">
+                <Link to="/kyc-tiers" className="btn btn-primary">
                   <Icon name="setting" className="me-1" />
                   <span>Configure Tier Limits</span>
                 </Link>
