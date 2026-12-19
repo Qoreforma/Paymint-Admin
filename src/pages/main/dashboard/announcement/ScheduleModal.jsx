@@ -43,6 +43,16 @@ const EXPIRY_OPTIONS = [
   { value: "30", label: "Stay for 30 Days (1 Month)" },
 ];
 
+const toDateTimeLocalValue = (val) => {
+  if (!val) return "";
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours(),
+  )}:${pad(d.getMinutes())}`;
+};
+
 const createEmptyMessage = () => ({ title: "", body: "", type: "announcement" });
 
 const buildInitialState = (schedule) => {
@@ -83,6 +93,8 @@ const buildInitialState = (schedule) => {
         : ["push", "in_app"],
     isPersonalised: Boolean(schedule?.isPersonalised),
     expiryDays: schedule?.expiryDays ? String(schedule.expiryDays) : "",
+    pausedUntil: toDateTimeLocalValue(schedule?.pausedUntil),
+    skipDates: Array.isArray(schedule?.skipDates) ? [...schedule.skipDates] : [],
     isActive: schedule?.isActive !== undefined ? schedule.isActive : true,
   };
 };
@@ -94,10 +106,12 @@ const ScheduleModal = ({ modal, closeModal, schedule = null, isEdit = false }) =
   );
 
   const [form, setForm] = useState(() => buildInitialState(schedule));
+  const [newSkipDate, setNewSkipDate] = useState("");
 
   useEffect(() => {
     if (modal) {
       setForm(buildInitialState(schedule));
+      setNewSkipDate("");
     }
   }, [modal, schedule]);
 
@@ -246,6 +260,8 @@ const ScheduleModal = ({ modal, closeModal, schedule = null, isEdit = false }) =
         form.channels.includes("in_app") && form.expiryDays
           ? Number(form.expiryDays)
           : null,
+      pausedUntil: form.pausedUntil ? new Date(form.pausedUntil).toISOString() : null,
+      skipDates: form.skipDates,
     };
 
     try {
@@ -491,6 +507,93 @@ const ScheduleModal = ({ modal, closeModal, schedule = null, isEdit = false }) =
                   <label className="custom-control-label" htmlFor="sched-active">
                     Schedule Active
                   </label>
+                </div>
+              </Col>
+
+              <Col md="6">
+                <div className="form-group">
+                  <label className="form-label">Pause Until (Optional)</label>
+                  <div className="d-flex gap-2">
+                    <input
+                      type="datetime-local"
+                      className="form-control"
+                      value={form.pausedUntil}
+                      onChange={(e) =>
+                        setForm((p) => ({ ...p, pausedUntil: e.target.value }))
+                      }
+                    />
+                    {form.pausedUntil && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        color="light"
+                        onClick={() => setForm((p) => ({ ...p, pausedUntil: "" }))}
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+                  <small className="text-muted">
+                    Temporarily holds dispatches until this date/time while staying Active.
+                  </small>
+                </div>
+              </Col>
+
+              <Col md="6">
+                <div className="form-group">
+                  <label className="form-label">Skip Specific Dates (Blackout Dates)</label>
+                  <div className="d-flex gap-2 mb-2">
+                    <input
+                      type="date"
+                      className="form-control"
+                      value={newSkipDate}
+                      onChange={(e) => setNewSkipDate(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      color="primary"
+                      outline
+                      onClick={() => {
+                        if (!newSkipDate) return;
+                        setForm((p) => ({
+                          ...p,
+                          skipDates: p.skipDates.includes(newSkipDate)
+                            ? p.skipDates
+                            : [...p.skipDates, newSkipDate].sort(),
+                        }));
+                        setNewSkipDate("");
+                      }}
+                    >
+                      Add
+                    </Button>
+                  </div>
+                  {form.skipDates.length > 0 && (
+                    <div className="d-flex flex-wrap gap-1">
+                      {form.skipDates.map((d) => (
+                        <Badge
+                          key={d}
+                          color="light"
+                          className="text-dark border d-inline-flex align-items-center gap-1"
+                        >
+                          <span>{d}</span>
+                          <a
+                            href="#remove-skip"
+                            className="text-danger ms-1"
+                            onClick={(ev) => {
+                              ev.preventDefault();
+                              setForm((p) => ({
+                                ...p,
+                                skipDates: p.skipDates.filter((x) => x !== d),
+                              }));
+                            }}
+                          >
+                            &times;
+                          </a>
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </Col>
 

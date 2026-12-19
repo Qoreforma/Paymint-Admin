@@ -16,6 +16,7 @@ import tokenStorage from "../../../../utils/tokenStorage";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 import { TRANSACTION_TYPE_OPTIONS } from "../../../../utils/constants";
+import { useCheckAnnouncementClash } from "../../../../api/announcement";
 
 const channelOption = [
   { label: "Push", value: "push" },
@@ -66,7 +67,10 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [selectedChannels, setSelectedChannels] = useState([]);
   const [isPersonalised, setIsPersonalised] = useState(false);
+  const [bypassClashGuard, setBypassClashGuard] = useState(false);
+  const [clashInfo, setClashInfo] = useState(null);
   const [inAppDuration, setInAppDuration] = useState({ value: 2, label: "Stay for 2 Days (48 Hours)" });
+  const { mutateAsync: checkClash, isLoading: isCheckingClash } = useCheckAnnouncementClash();
 
   const userOptions = async (value) => {
     const searchTerm = value ? `&search=${value}` : "";
@@ -138,6 +142,7 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
         ...(!data.schedule && { isImmediate: true }),
         users: target_users,
         ...(isPersonalised && { isPersonalised: true }),
+        bypassClashGuard: Boolean(bypassClashGuard),
       };
     } else {
       submittedData = {
@@ -152,6 +157,7 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
         }),
         ...(!data.schedule && { isImmediate: true }),
         ...(isPersonalised && { isPersonalised: true }),
+        bypassClashGuard: Boolean(bypassClashGuard),
       };
     }
     if (isEdit) {
@@ -162,6 +168,8 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
     setSelectedUsers([]);
     setSelectedChannels([]);
     setIsPersonalised(false);
+    setBypassClashGuard(false);
+    setClashInfo(null);
     closeModal();
   };
 
@@ -176,6 +184,7 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
 
   const targetType = watch("target");
   const isScheduled = watch("schedule", true);
+  const dispatchDateValue = watch("dispatchDate");
   const channels = watch("channels") || [];
   const body = watch("body") || "";
 
@@ -184,6 +193,45 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
   const hasEmail = Array.isArray(channels) && channels.some((channel) => channel?.value === "email");
   const hasPush = Array.isArray(channels) && channels.some((channel) => channel?.value === "push");
   const hasInApp = Array.isArray(channels) && channels.some((channel) => channel?.value === "in_app");
+
+  const channelKey = Array.isArray(channels)
+    ? channels.map((c) => c?.value || c).filter(Boolean).join(",")
+    : "";
+
+  useEffect(() => {
+    if (!modal || !hasPush || (isScheduled && !dispatchDateValue)) {
+      setClashInfo(null);
+      return undefined;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await checkClash({
+          dispatchTime: isScheduled
+            ? dispatchDateValue instanceof Date
+              ? formatDateToISO(dispatchDateValue)
+              : dispatchDateValue
+            : new Date().toISOString(),
+          channels: channelKey ? channelKey.split(",") : [],
+          ...(isEdit && formData?._id ? { excludeAlertId: formData._id } : {}),
+          bypassClashGuard,
+        });
+        if (!cancelled) {
+          setClashInfo(res || null);
+        }
+      } catch {
+        if (!cancelled) {
+          setClashInfo(null);
+        }
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [modal, hasPush, isScheduled, dispatchDateValue, bypassClashGuard, checkClash, channelKey, isEdit, formData?._id]);
 
   // Handle channel change to enforce Email alone rule
   const handleChannelChange = (selectedOptions) => {
@@ -236,6 +284,7 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
     setSelectedChannels(defaultChannels);
     setSelectedUsers(defaultUsers);
     setIsPersonalised(formData.isPersonalised || false);
+    setBypassClashGuard(formData.bypassClashGuard || false);
   }, [formData, reset]);
 
   // Character count for SMS
@@ -565,6 +614,73 @@ const AddModal = ({ modal, closeModal, formData, isEdit, createFunction, editFun
                   </div>
                 </div>
               </Col>
+
+              {hasPush && (
+                <Col md="6">
+                  <div className="form-group">
+                    <label className="form-label d-block">Clash Guard Override</label>
+                    <div className="custom-control-sm custom-switch">
+                      <input
+                        type="checkbox"
+                        className="custom-control-input"
+                        id="bypassClashGuardToggle"
+                        checked={bypassClashGuard}
+                        onChange={(e) => setBypassClashGuard(e.target.checked)}
+                      />
+                      <label className="custom-control-label" htmlFor="bypassClashGuardToggle">
+                        <span className={`fw-medium ${bypassClashGuard ? "text-warning" : "text-muted"}`}>
+                          {bypassClashGuard ? "Bypass Clash Guard (Urgent)" : "Respect Clash Guard"}
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                </Col>
+              )}
+
+              {hasPush && (isCheckingClash || clashInfo) && (
+                <Col size="12">
+                  {isCheckingClash ? (
+                    <div className="alert alert-light border py-2 px-3 small mb-0">
+                      Checking push schedule &amp; daily limits...
+                    </div>
+                  ) : clashInfo?.blockers?.length > 0 ? (
+                    <div className="alert alert-danger py-2 px-3 small mb-0">
+                      <div className="fw-semibold mb-1">
+                        Push blocked by clash guard ({clashInfo.date} &bull; {clashInfo.localTime}{" "}
+                        {clashInfo.timezone}):
+                      </div>
+                      <ul className="mb-1 ps-3">
+                        {clashInfo.blockers.map((b, idx) => (
+                          <li key={idx}>{b.message}</li>
+                        ))}
+                      </ul>
+                      <div className="text-muted">
+                        Pick a different slot or enable &ldquo;Bypass Clash Guard (Urgent)&rdquo;
+                        above if this is critical.
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className={`alert ${
+                        clashInfo?.warnings?.length > 0 ? "alert-warning" : "alert-success"
+                      } py-2 px-3 small mb-0`}
+                    >
+                      <div className="fw-semibold">
+                        Push slot {clashInfo.date} {clashInfo.localTime} ({clashInfo.timezone})
+                        {clashInfo.window ? ` • ${clashInfo.window.label} window` : ""} &mdash;{" "}
+                        {clashInfo.pushesOnDay}/{clashInfo.maxPushesPerDay || "∞"} pushes used
+                      </div>
+                      {clashInfo?.warnings?.length > 0 && (
+                        <ul className="mb-0 mt-1 ps-3">
+                          {clashInfo.warnings.map((w, idx) => (
+                            <li key={idx}>{w.message}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </Col>
+              )}
 
               <Col size="12">
                 <ul className="align-center flex-wrap flex-sm-nowrap gx-4 gy-2">

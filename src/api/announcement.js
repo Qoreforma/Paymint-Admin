@@ -350,3 +350,44 @@ export const useDeleteAnnouncementSchedule = () => {
     }
   );
 };
+
+export const useGetAnnouncementGuardrails = () => {
+  return useQuery(["AnnouncementGuardrails"], async () => {
+    const res = await instance.get(`${BACKEND_URLS.annoucement}/guardrails`);
+    return res?.data?.data;
+  });
+};
+
+export const useUpdateAnnouncementGuardrails = () => {
+  const queryClient = useQueryClient();
+  return useMutation(
+    (data) =>
+      toast.promise(
+        instance
+          .put(`${BACKEND_URLS.annoucement}/guardrails`, data)
+          .then((res) => res.data)
+          .catch((err) => {
+            throw new Error(getScheduleError(err, "Failed to update push guardrails"));
+          }),
+        {
+          success: (data) => data?.message || "Push guardrails updated",
+          loading: "Saving push guardrails...",
+          error: (error) => error?.message || "Failed to update push guardrails",
+        },
+        { style: { minWidth: "200px" } }
+      ),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["AnnouncementGuardrails"]);
+      },
+    }
+  );
+};
+
+export const useCheckAnnouncementClash = () => {
+  return useMutation((data) =>
+    instance
+      .post(`${BACKEND_URLS.annoucement}/clash-check`, data)
+      .then((res) => res?.data?.data)
+  );
+};

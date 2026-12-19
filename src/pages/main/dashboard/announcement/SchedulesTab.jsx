@@ -159,9 +159,22 @@ const SchedulesTab = ({ hasPermission, createModalOpen, onCloseCreateModal }) =>
                         <DataTableRow>
                           <div className="fw-semibold text-dark">{item.name}</div>
                           <div className="small text-muted">{formatRecurrenceLabel(item)}</div>
-                          <Badge color="light" className="text-dark mt-1" pill>
-                            {item.rotationMode === "random" ? "Random Pool" : "Sequential Loop"}
-                          </Badge>
+                          <div className="d-flex flex-wrap gap-1 mt-1">
+                            <Badge color="light" className="text-dark" pill>
+                              {item.rotationMode === "random" ? "Random Pool" : "Sequential Loop"}
+                            </Badge>
+                            {item.pausedUntil && new Date(item.pausedUntil) > new Date() && (
+                              <Badge color="warning" pill>
+                                Paused until {formatDateWithTime(item.pausedUntil)}
+                              </Badge>
+                            )}
+                            {Array.isArray(item.skipDates) && item.skipDates.length > 0 && (
+                              <Badge color="secondary" pill>
+                                {item.skipDates.length} skip date
+                                {item.skipDates.length > 1 ? "s" : ""}
+                              </Badge>
+                            )}
+                          </div>
                         </DataTableRow>
 
                         <DataTableRow size="md">

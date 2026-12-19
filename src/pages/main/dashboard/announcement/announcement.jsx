@@ -51,6 +51,7 @@ import Search from "../tables/Search";
 import SortToolTip from "../tables/SortTooltip";
 import AddModal from "./AddModal";
 import SchedulesTab from "./SchedulesTab";
+import GuardrailsModal from "./GuardrailsModal";
 import { usePermission } from "../../../../utils/usePermission";
 
 const FilterOptions = [
@@ -83,8 +84,10 @@ const AnnouncementPage = () => {
   const [sm, updateSm] = useState(false);
   const activeTab = searchParams.get("tab") === "schedules" ? "schedules" : "announcements";
   const [scheduleCreateOpen, setScheduleCreateOpen] = useState(false);
+  const [guardrailsModalOpen, setGuardrailsModalOpen] = useState(false);
 
   const [formData, setFormData] = useState({
+    _id: null,
     title: "",
     body: "",
     target: "",
@@ -97,6 +100,7 @@ const AnnouncementPage = () => {
     dateCreated: "",
     status: "",
     isPersonalised: false,
+    bypassClashGuard: false,
     nextBatchAt: null,
     batchProgress: null,
   });
@@ -122,6 +126,7 @@ const AnnouncementPage = () => {
 
   const resetForm = () => {
     setFormData({
+      _id: null,
       title: "",
       body: "",
       target: "",
@@ -134,6 +139,7 @@ const AnnouncementPage = () => {
       dateCreated: "",
       status: "",
       isPersonalised: false,
+      bypassClashGuard: false,
       nextBatchAt: null,
       batchProgress: null,
     });
@@ -145,6 +151,7 @@ const AnnouncementPage = () => {
     data?.data?.forEach((item) => {
       if (item?._id === id) {
         setFormData({
+          _id: item?._id || null,
           title: item?.title,
           body: item?.body,
           status: item?.status,
@@ -154,6 +161,7 @@ const AnnouncementPage = () => {
           users: item?.users,
           isImmediate: item?.isImmediate,
           isPersonalised: item?.isPersonalised || false,
+          bypassClashGuard: item?.bypassClashGuard || false,
           failedNote: item?.failedNote ? item?.failedNote : "No note",
           channels: item?.channels,
           dateCreated: item?.createdAt,
@@ -264,6 +272,18 @@ const AnnouncementPage = () => {
                 </Button>
                 <div className="toggle-expand-content" style={{ display: sm ? "block" : "none" }}>
                   <ul className="nk-block-tools g-3">
+                    {hasPermission("alerts.view") && (
+                      <li className="nk-block-tools-opt">
+                        <Button
+                          color="light"
+                          outline
+                          onClick={() => setGuardrailsModalOpen(true)}
+                        >
+                          <Icon name="shield-check"></Icon>
+                          <span>Push Guardrails</span>
+                        </Button>
+                      </li>
+                    )}
                     {hasPermission("alerts.create") && (
                       <li className="nk-block-tools-opt">
                         {activeTab === "schedules" ? (
@@ -804,6 +824,12 @@ const AnnouncementPage = () => {
           isEdit={view.edit}
           createFunction={createAnnouncement}
           editFunction={editAnnouncement}
+        />
+
+        <GuardrailsModal
+          modal={guardrailsModalOpen}
+          closeModal={() => setGuardrailsModalOpen(false)}
+          canEdit={hasPermission("alerts.update")}
         />
       </Content>
     </React.Fragment>
