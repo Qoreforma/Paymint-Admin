@@ -761,7 +761,7 @@ export const useCheckProviderBalance = () => {
     (code) =>
       toast.promise(
         instance
-          .post(`${BACKEND_URLS.providers}/${code}/check-balance`)
+          .post(`${BACKEND_URLS.providers}/${encodeURIComponent(code)}/check-balance`)
           .then((res) => res.data)
           .catch((err) => {
             throw err.response?.data || err;
@@ -792,7 +792,7 @@ export const useGetProviderBalanceLogs = (code) => {
     ["ProviderBalanceLogs", code],
     async () => {
       try {
-        const response = await instance.get(`${BACKEND_URLS.providers}/${code}/balance-logs`);
+        const response = await instance.get(`${BACKEND_URLS.providers}/${encodeURIComponent(code)}/balance-logs`);
         return response.data;
       } catch (error) {
         console.error(`Failed to fetch balance logs for ${code}:`, error);
@@ -814,7 +814,7 @@ export const useUpdateProviderBalanceSettings = () => {
     ({ code, payload }) =>
       toast.promise(
         instance
-          .patch(`${BACKEND_URLS.providers}/${code}/balance-settings`, payload)
+          .patch(`${BACKEND_URLS.providers}/${encodeURIComponent(code)}/balance-settings`, payload)
           .then((res) => res.data)
           .catch((err) => {
             throw err.response?.data || err;
@@ -822,7 +822,7 @@ export const useUpdateProviderBalanceSettings = () => {
         {
           success: (data) => data.message || "Balance settings updated successfully",
           loading: "Saving balance settings...",
-          error: (error) => error?.message || "Failed to update balance settings",
+          error: (error) => error?.message || error?.error || "Failed to update balance settings",
         },
         {
           style: {

@@ -52,6 +52,7 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
   const [isBalanceCheckEnabled, setIsBalanceCheckEnabled] = useState(Boolean(provider.isBalanceCheckEnabled));
   const [isAlertsPaused, setIsAlertsPaused] = useState(Boolean(provider.isBalanceAlertsPaused));
   const [showSettings, setShowSettings] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [warningVal, setWarningVal] = useState(provider.balanceThresholds?.warning ?? "");
   const [urgentVal, setUrgentVal] = useState(provider.balanceThresholds?.urgent ?? "");
   const [criticalVal, setCriticalVal] = useState(provider.balanceThresholds?.critical ?? "");
@@ -62,6 +63,7 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
     setWarningVal(provider.balanceThresholds?.warning ?? "");
     setUrgentVal(provider.balanceThresholds?.urgent ?? "");
     setCriticalVal(provider.balanceThresholds?.critical ?? "");
+    setSaveError("");
   }, [provider.code, provider.isBalanceCheckEnabled, provider.isBalanceAlertsPaused, provider.balanceThresholds]);
 
   const directCheckProviders = ["vtung", "vtu.ng", "smeplug", "quicklysim", "pairgate", "bigisub", "coolsub"];
@@ -79,12 +81,36 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
   };
 
   const handleSaveThresholds = (e) => {
-    e.preventDefault();
-    const thresholdsPayload = {
-      warning: warningVal !== "" && !isNaN(Number(warningVal)) ? Number(warningVal) : null,
-      urgent: urgentVal !== "" && !isNaN(Number(urgentVal)) ? Number(urgentVal) : null,
-      critical: criticalVal !== "" && !isNaN(Number(criticalVal)) ? Number(criticalVal) : null,
+    if (e && typeof e.preventDefault === "function") {
+      e.preventDefault();
+    }
+    setSaveError("");
+
+    if (!code) {
+      setSaveError("Provider code is missing. Please close and reopen this provider.");
+      return;
+    }
+
+    const parseThreshold = (val, label) => {
+      if (val === "" || val === null || val === undefined) return null;
+      const num = Number(val);
+      if (isNaN(num) || num < 0) {
+        throw new Error(`${label} threshold must be 0 or greater.`);
+      }
+      return num;
     };
+
+    let thresholdsPayload;
+    try {
+      thresholdsPayload = {
+        warning: parseThreshold(warningVal, "Warning"),
+        urgent: parseThreshold(urgentVal, "Urgent"),
+        critical: parseThreshold(criticalVal, "Critical"),
+      };
+    } catch (validationErr) {
+      setSaveError(validationErr.message);
+      return;
+    }
 
     updateSettings(
       {
@@ -96,12 +122,19 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
         },
       },
       {
-        onSuccess: () => {
+        onSuccess: (res) => {
+          const updatedDoc = res?.data;
+          if (updatedDoc && typeof updatedDoc.isBalanceCheckEnabled !== "boolean") {
+            setSaveError(
+              "Saved alert settings, but the backend did not return isBalanceCheckEnabled. Please ensure the latest Paymint-Backend build is running."
+            );
+            return;
+          }
           if (onUpdateProviderData) {
             onUpdateProviderData({
-              isBalanceCheckEnabled,
-              isBalanceAlertsPaused,
-              balanceThresholds: {
+              isBalanceCheckEnabled: updatedDoc?.isBalanceCheckEnabled ?? isBalanceCheckEnabled,
+              isBalanceAlertsPaused: updatedDoc?.isBalanceAlertsPaused ?? isAlertsPaused,
+              balanceThresholds: updatedDoc?.balanceThresholds ?? {
                 warning: thresholdsPayload.warning ?? undefined,
                 urgent: thresholdsPayload.urgent ?? undefined,
                 critical: thresholdsPayload.critical ?? undefined,
@@ -109,6 +142,9 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
             });
           }
           setShowSettings(false);
+        },
+        onError: (err) => {
+          setSaveError(err?.message || err?.error || "Failed to save balance settings.");
         },
       }
     );
@@ -238,7 +274,13 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
             )}
           </div>
 
-          <form onSubmit={handleSaveThresholds}>
+          <form noValidate onSubmit={handleSaveThresholds}>
+            {saveError && (
+              <div className="alert alert-danger py-2 px-3 mb-3" style={{ fontSize: "12px", borderRadius: "6px" }}>
+                <Icon name="alert-circle" className="me-1" />
+                {saveError}
+              </div>
+            )}
             <div className="d-flex align-items-center justify-content-between p-3 mb-2 bg-light rounded-2 border">
               <div>
                 <div className="fw-bold text-dark" style={{ fontSize: "12px" }}>
@@ -303,7 +345,7 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
                 <input
                   type="number"
                   min="0"
-                  step="100"
+                  step="any"
                   className="form-control form-control-sm"
                   placeholder="Default: 10,000"
                   value={warningVal}
@@ -319,7 +361,7 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
                 <input
                   type="number"
                   min="0"
-                  step="100"
+                  step="any"
                   className="form-control form-control-sm"
                   placeholder="Default: 5,000"
                   value={urgentVal}
@@ -335,7 +377,7 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
                 <input
                   type="number"
                   min="0"
-                  step="100"
+                  step="any"
                   className="form-control form-control-sm"
                   placeholder="Default: 2,000"
                   value={criticalVal}
@@ -587,6 +629,7 @@ const ServiceProviders = () => {
       balanceStatus: "healthy",
       balanceSource: "api_poll",
       lastBalanceCheckedAt: null,
+      isBalanceCheckEnabled: false,
       isBalanceAlertsPaused: false,
       balanceThresholds: {},
     });
@@ -1213,7 +1256,21 @@ const ServiceProviders = () => {
                 {/* Upstream Wallet Liquidity & Real-time Balance Card */}
                 <ProviderLiquidityDetailCard
                   provider={formData}
-                  onCheckBalance={(code) => checkBalance(code)}
+                  onCheckBalance={(code) =>
+                    checkBalance(code, {
+                      onSuccess: (res) => {
+                        const checkedBalance = res?.data?.balance;
+                        if (checkedBalance !== null && checkedBalance !== undefined) {
+                          setFormData((prev) => ({
+                            ...prev,
+                            currentBalance: checkedBalance,
+                            lastBalanceCheckedAt: new Date().toISOString(),
+                            balanceSource: "api_poll",
+                          }));
+                        }
+                      },
+                    })
+                  }
                   isChecking={isCheckingBalance}
                   onUpdateProviderData={(updates) => setFormData((prev) => ({ ...prev, ...updates }))}
                 />
