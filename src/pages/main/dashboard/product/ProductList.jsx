@@ -300,6 +300,7 @@ const ProductEditModal = ({ isOpen, toggle, product }) => {
     isHot: false,
     isActive: true,
     allowBelowCost: false,
+    isProviderAmountLocked: false,
     isFallbackAvailable: true,
   });
 
@@ -320,6 +321,7 @@ const ProductEditModal = ({ isOpen, toggle, product }) => {
         isHot: !!product.isHot,
         isActive: product.isActive !== false,
         allowBelowCost: !!product.allowBelowCost,
+        isProviderAmountLocked: !!product.isProviderAmountLocked,
         isFallbackAvailable: product.isFallbackAvailable !== false,
       });
     }
@@ -327,14 +329,27 @@ const ProductEditModal = ({ isOpen, toggle, product }) => {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
+    setFormData((prev) => {
+      if (name === "isProviderAmountLocked" && !checked) {
+        return {
+          ...prev,
+          isProviderAmountLocked: false,
+          providerAmount: product?.providerAmount ?? "",
+        };
+      }
+      return {
+        ...prev,
+        [name]: type === "checkbox" ? checked : value,
+      };
+    });
   };
 
   const sellingPrice = Number(formData.amount || 0);
-  const providerCost = Number(formData.providerAmount || product?.providerAmount || 0);
+  const providerCost =
+    formData.providerAmount !== "" ? Number(formData.providerAmount) : 0;
+  const isProviderCostInvalid =
+    formData.isProviderAmountLocked &&
+    (!Number.isFinite(providerCost) || providerCost <= 0);
   const minAllowedSellingPrice = providerCost > 0 ? Math.floor(providerCost * 0.97 * 100) / 100 : 0;
   const isBelowCost = providerCost > 0 && sellingPrice > 0 && sellingPrice < providerCost;
   const isBelowCostNotAllowed = isBelowCost && !formData.allowBelowCost;
@@ -345,7 +360,7 @@ const ProductEditModal = ({ isOpen, toggle, product }) => {
     e.preventDefault();
     if (!product) return;
 
-    if (isBelowCostNotAllowed || isDiscountExceeded) {
+    if (isProviderCostInvalid || isBelowCostNotAllowed || isDiscountExceeded) {
       return;
     }
 
@@ -353,13 +368,17 @@ const ProductEditModal = ({ isOpen, toggle, product }) => {
       name: formData.name,
       code: formData.code,
       amount: Number(formData.amount),
-      providerAmount: Number(formData.providerAmount),
       description: formData.description,
       isHot: formData.isHot,
       isActive: formData.isActive,
       allowBelowCost: formData.allowBelowCost,
+      isProviderAmountLocked: formData.isProviderAmountLocked,
       isFallbackAvailable: formData.isFallbackAvailable,
     };
+
+    if (formData.isProviderAmountLocked) {
+      payload.providerAmount = Number(formData.providerAmount);
+    }
 
     if (isDataProduct) {
       payload.dataSizeDisplay = formData.dataSizeDisplay;
@@ -490,19 +509,54 @@ const ProductEditModal = ({ isOpen, toggle, product }) => {
 
             {/* Provider Amount */}
             <div className="col-md-6">
-              <label className="form-label fw-bold small">Provider Amount / Cost (₦) *</label>
+              <label className="form-label fw-bold small">
+                Provider Amount / Cost (₦) *
+                {formData.isProviderAmountLocked && (
+                  <span
+                    className="badge ms-2"
+                    style={{
+                      background: "#e0f2fe",
+                      color: "#0369a1",
+                      fontSize: 10,
+                      fontWeight: 600,
+                      padding: "2px 6px",
+                      borderRadius: 4,
+                    }}
+                  >
+                    🔒 Locked
+                  </span>
+                )}
+              </label>
               <input
                 type="number"
                 name="providerAmount"
-                className="form-control"
+                className={`form-control ${isProviderCostInvalid ? "is-invalid" : ""}`}
                 value={formData.providerAmount}
                 onChange={handleChange}
-                required
-                min="0"
+                required={formData.isProviderAmountLocked}
+                min="0.01"
                 step="any"
-                disabled
+                disabled={!formData.isProviderAmountLocked}
               />
-              <span className="text-muted small">Synchronized from provider catalog (Read-only)</span>
+              {isProviderCostInvalid && (
+                <div className="invalid-feedback d-block">
+                  Provider cost must be greater than 0.
+                </div>
+              )}
+              {formData.isProviderAmountLocked ? (
+                <span className="text-info small d-block mt-1">
+                  Manual override active — sync will not overwrite this cost.
+                  {product.providerCatalogAmount !== undefined && (
+                    <span className="text-muted ms-1">
+                      (Catalog estimate: ₦{Number(product.providerCatalogAmount).toLocaleString()})
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="text-muted small d-block mt-1">
+                  Synchronized from provider catalog (enable Override &amp; Lock below to edit)
+                </span>
+              )}
             </div>
 
             {/* Data-Specific Fields */}
@@ -676,6 +730,45 @@ const ProductEditModal = ({ isOpen, toggle, product }) => {
               </div>
             </div>
 
+            {/* Override & Lock Provider Cost Switch */}
+            <div className="col-12">
+              <div
+                className="rounded border d-flex align-items-center justify-content-between p-3 mt-1"
+                style={{
+                  background: formData.isProviderAmountLocked ? "#f0f9ff" : "#f8fafc",
+                  borderColor: formData.isProviderAmountLocked ? "#bae6fd" : "#e2e8f0",
+                }}
+              >
+                <div className="pe-3" style={{ flex: 1 }}>
+                  <label
+                    className="fw-bold text-dark d-block mb-1"
+                    htmlFor="edit-lock-provider-amount"
+                    style={{ fontSize: "0.875rem", cursor: "pointer" }}
+                  >
+                    🔒 Override &amp; Lock Provider Cost
+                  </label>
+                  <div className="text-muted small">
+                    Enable for data automation providers (e.g. QuicklySIM, SMEData) where the catalog price is only an estimate. Prevents sync and live cost guards from overwriting your manual unit cost.
+                  </div>
+                </div>
+                <div className="custom-control custom-switch flex-shrink-0" style={{ margin: 0, paddingLeft: "2.75rem" }}>
+                  <input
+                    type="checkbox"
+                    className="custom-control-input"
+                    id="edit-lock-provider-amount"
+                    name="isProviderAmountLocked"
+                    checked={formData.isProviderAmountLocked}
+                    onChange={handleChange}
+                  />
+                  <label
+                    className="custom-control-label"
+                    htmlFor="edit-lock-provider-amount"
+                    style={{ cursor: "pointer" }}
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Allow Selling Below Cost Switch */}
             <div className="col-12">
               <div
@@ -739,7 +832,12 @@ const ProductEditModal = ({ isOpen, toggle, product }) => {
             type="submit"
             className="btn btn-primary"
             style={{ borderRadius: "8px", padding: "8px 20px", fontWeight: 600, fontSize: "0.875rem" }}
-            disabled={isLoading || isBelowCostNotAllowed || isDiscountExceeded}
+            disabled={
+              isLoading ||
+              isProviderCostInvalid ||
+              isBelowCostNotAllowed ||
+              isDiscountExceeded
+            }
           >
             {isLoading ? "Saving..." : "Save Changes"}
           </button>
@@ -769,6 +867,7 @@ const ProductList = () => {
     isHot: "all",
     status: "all",
     allowBelowCost: "all",
+    isProviderAmountLocked: "all",
     sortBy: "createdAt",
     sortOrder: "desc",
   });
@@ -797,6 +896,7 @@ const ProductList = () => {
     isHot: filters.isHot,
     status: filters.status,
     allowBelowCost: filters.allowBelowCost,
+    isProviderAmountLocked: filters.isProviderAmountLocked,
     sortBy: filters.sortBy,
     sortOrder: filters.sortOrder,
   });
@@ -928,7 +1028,15 @@ const ProductList = () => {
       setFilter("providerId", []);
       return;
     }
-    setFilter(key, key === "isHot" || key === "status" || key === "allowBelowCost" ? "all" : "");
+    setFilter(
+      key,
+      key === "isHot" ||
+        key === "status" ||
+        key === "allowBelowCost" ||
+        key === "isProviderAmountLocked"
+        ? "all"
+        : ""
+    );
   };
 
   const activeFilters = Object.entries(filters).filter(([k, v]) => {
@@ -1335,24 +1443,33 @@ const ProductList = () => {
                       </DropdownMenu>
                     </UncontrolledDropdown>
 
-                    {/* Pricing / Below Cost */}
+                    {/* Pricing / Below Cost / Locked Cost */}
                     <UncontrolledDropdown>
                       <DropdownToggle
                         tag="button"
-                        className={`btn btn-sm ${filters.allowBelowCost && filters.allowBelowCost !== "all" ? "btn-primary" : "btn-outline-light text-dark border"}`}
+                        className={`btn btn-sm ${(filters.allowBelowCost && filters.allowBelowCost !== "all") || (filters.isProviderAmountLocked && filters.isProviderAmountLocked !== "all") ? "btn-primary" : "btn-outline-light text-dark border"}`}
                         id="filter-pricing-toggle"
                         style={{ padding: "8px 16px", fontSize: 13, fontWeight: 500, borderRadius: 8 }}
                       >
                         <Icon name="tag" className="me-1" />
-                        {filters.allowBelowCost === "true"
-                          ? "Below Cost Only"
-                          : filters.allowBelowCost === "false"
-                            ? "Standard Cost"
-                            : "Pricing"}
+                        {(() => {
+                          const hasBelow = filters.allowBelowCost && filters.allowBelowCost !== "all";
+                          const hasLock = filters.isProviderAmountLocked && filters.isProviderAmountLocked !== "all";
+                          if (hasBelow && hasLock) return "Pricing (2)";
+                          if (hasLock) return filters.isProviderAmountLocked === "true" ? "Manual Cost" : "Synced Cost";
+                          if (hasBelow) return filters.allowBelowCost === "true" ? "Below Cost Only" : "Standard Cost";
+                          return "Pricing";
+                        })()}
                         <Icon name="chevron-down" className="ms-1" />
                       </DropdownToggle>
-                      <DropdownMenu container="body" style={{ minWidth: 180, zIndex: 1060 }}>
-                        <DropdownItem onClick={() => setFilter("allowBelowCost", "all")} className={filters.allowBelowCost === "all" ? "fw-bold" : ""}>
+                      <DropdownMenu container="body" style={{ minWidth: 190, zIndex: 1060 }}>
+                        <DropdownItem
+                          onClick={() => {
+                            setFilter("allowBelowCost", "all");
+                            setFilter("isProviderAmountLocked", "all");
+                          }}
+                          className={filters.allowBelowCost === "all" && filters.isProviderAmountLocked === "all" ? "fw-bold" : ""}
+                        >
                           All Pricing
                         </DropdownItem>
                         <DropdownItem divider />
@@ -1361,6 +1478,13 @@ const ProductList = () => {
                         </DropdownItem>
                         <DropdownItem onClick={() => setFilter("allowBelowCost", "false")} className={filters.allowBelowCost === "false" ? "fw-bold text-primary" : ""}>
                           Standard Cost Only
+                        </DropdownItem>
+                        <DropdownItem divider />
+                        <DropdownItem onClick={() => setFilter("isProviderAmountLocked", "true")} className={filters.isProviderAmountLocked === "true" ? "fw-bold text-primary" : ""}>
+                          🔒 Manual Cost Only
+                        </DropdownItem>
+                        <DropdownItem onClick={() => setFilter("isProviderAmountLocked", "false")} className={filters.isProviderAmountLocked === "false" ? "fw-bold text-primary" : ""}>
+                          Synced Cost Only
                         </DropdownItem>
                       </DropdownMenu>
                     </UncontrolledDropdown>
@@ -1383,7 +1507,7 @@ const ProductList = () => {
                         className="btn btn-sm btn-outline-danger"
                         style={{ padding: "6px 14px", fontSize: 12, fontWeight: 600, borderRadius: 6, flexShrink: 0 }}
                         onClick={() => {
-                          setFilters({ search: "", providerId: [], serviceTypeId: "", serviceId: "", dataType: "", category: "", validity: "", dataSize: "", isHot: "all", status: "all", allowBelowCost: "all", sortBy: "createdAt", sortOrder: "desc" });
+                          setFilters({ search: "", providerId: [], serviceTypeId: "", serviceId: "", dataType: "", category: "", validity: "", dataSize: "", isHot: "all", status: "all", allowBelowCost: "all", isProviderAmountLocked: "all", sortBy: "createdAt", sortOrder: "desc" });
                           setPendingSearch("");
                           setSearchParams((sp) => { sp.set("page", 1); return sp; });
                         }}
@@ -1410,6 +1534,7 @@ const ProductList = () => {
                         if (key === "isHot") label = val === "true" ? "🔥 Hot Only" : "Regular Only";
                         if (key === "status") label = val === "true" ? "✅ Active" : "⛔ Inactive";
                         if (key === "allowBelowCost") label = val === "true" ? "🏷️ Below Cost Only" : "Standard Cost Only";
+                        if (key === "isProviderAmountLocked") label = val === "true" ? "🔒 Manual Cost Only" : "Synced Cost Only";
                         if (key === "search") label = `Search: "${val}"`;
                         return <FilterPill key={key} label={label} onClear={() => clearFilter(key)} />;
                       })}
@@ -1895,8 +2020,24 @@ const ProductList = () => {
                             {/* Amount */}
                             <DataTableRow size="sm">
                               <div>
-                                <div className="fw-bold text-dark" style={{ fontSize: 13 }}>
-                                  {formatter("NGN").format(item.amount)}
+                                <div className="fw-bold text-dark d-flex align-items-center gap-1" style={{ fontSize: 13 }}>
+                                  <span>{formatter("NGN").format(item.amount)}</span>
+                                  {item.isProviderAmountLocked && (
+                                    <span
+                                      title={`Manual cost locked (₦${Number(item.providerAmount || 0).toLocaleString()}${item.providerCatalogAmount !== undefined ? `, catalog: ₦${Number(item.providerCatalogAmount).toLocaleString()}` : ""})`}
+                                      style={{
+                                        background: "#e0f2fe",
+                                        color: "#0369a1",
+                                        fontSize: 9,
+                                        fontWeight: 700,
+                                        padding: "1px 5px",
+                                        borderRadius: 4,
+                                        lineHeight: 1.4,
+                                      }}
+                                    >
+                                      🔒 Manual
+                                    </span>
+                                  )}
                                 </div>
                                 {margin > 0 && (
                                   <div style={{ fontSize: 11, color: "#16a34a", fontWeight: 500 }}>

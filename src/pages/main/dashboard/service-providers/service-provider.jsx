@@ -117,7 +117,7 @@ function ProviderLiquidityDetailCard({ provider, onCheckBalance, isChecking, onU
         code,
         payload: {
           isBalanceCheckEnabled,
-          isBalanceAlertsPaused,
+          isBalanceAlertsPaused: isAlertsPaused,
           balanceThresholds: thresholdsPayload,
         },
       },

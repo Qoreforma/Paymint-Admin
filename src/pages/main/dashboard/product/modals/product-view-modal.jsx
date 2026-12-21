@@ -165,6 +165,20 @@ const ProductViewModal = ({
               </span>
             )}
 
+            {product.isProviderAmountLocked && (
+              <span
+                className="pvm-badge"
+                style={{
+                  backgroundColor: "#f0f9ff",
+                  color: "#0369a1",
+                  border: "1px solid #bae6fd",
+                  fontWeight: 600,
+                }}
+              >
+                🔒 Cost: Manual Lock
+              </span>
+            )}
+
             <span
               className="pvm-badge"
               style={{
@@ -188,10 +202,17 @@ const ProductViewModal = ({
             </div>
 
             <div className="pvm-fin-card">
-              <span className="pvm-fin-label">Provider Cost</span>
+              <span className="pvm-fin-label">
+                Provider Cost{product.isProviderAmountLocked ? " (Manual)" : ""}
+              </span>
               <span className="pvm-fin-value">
                 {formatter("NGN").format(costPrice)}
               </span>
+              {product.isProviderAmountLocked && product.providerCatalogAmount !== undefined && (
+                <span className="text-muted" style={{ fontSize: 11 }}>
+                  Catalog: {formatter("NGN").format(Number(product.providerCatalogAmount))}
+                </span>
+              )}
             </div>
 
             <div
