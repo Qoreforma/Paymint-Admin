@@ -583,7 +583,19 @@ export const TransactionTable = ({ purpose, userId, showStats }) => {
                   disabled={isRequerying}
                   onClick={(ev) => {
                     ev.preventDefault();
-                    requeryTransaction(formData?.id || formData?._id);
+                    const targetId = formData?.id || formData?._id;
+                    requeryTransaction(targetId, {
+                      onSuccess: (res) => {
+                        const outcome = res?.data?.outcome;
+                        if (outcome === "success" || outcome === "failed") {
+                          setFormData((prev) =>
+                            prev && (prev._id === targetId || prev.id === targetId)
+                              ? { ...prev, status: outcome }
+                              : prev,
+                          );
+                        }
+                      },
+                    });
                   }}
                 >
                   <Icon name="reload" className={isRequerying ? "icon-spin" : ""} />
